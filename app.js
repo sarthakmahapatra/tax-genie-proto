@@ -52,7 +52,7 @@ let integrations=[
  {uid:4,type:'local-folder',name:'GST inbox folder',account:'~/Documents/GST inbox',enabled:false,lastSync:'Yesterday',polling:'Watches for new files',mode:'Single folder',clients:'All clients',docTypes:'All document types',files:21,status:'Paused'}
 ];
 let nextUid=5,expandedIntegration=1,scopeFilter='all',sourceFilter='',pendingRemove=null;
-let explorerView='root',explorerId=null,explorerLayout='grid',explorerSort='name',explorerChunk=1;
+let explorerFilters={source:'',type:'',status:'',client:''},explorerBrowse='',explorerLayout='grid',explorerSort='name',explorerChunk=1;
 const scopeItems=[
  {p:'p0',area:'Registry',detail:'Clients, multiple GSTIN registrations, sender mappings and shared senders.'},
  {p:'p0',area:'Ingestion',detail:'Manual uploads plus every enabled integration. Gmail is first; all types share storage, classification and review.'},
@@ -126,7 +126,7 @@ function render(){
   $('#search').oninput=e=>{query=e.target.value;chunk=1;renderTable()};
 }
 function go(k,f=''){
-  closeAll();page=k;query='';filter=f;sourceFilter='';sort=0;chunk=1;explorerView='root';explorerId=null;explorerChunk=1;render();window.scrollTo(0,0);
+  closeAll();page=k;query='';filter=f;sourceFilter='';sort=0;chunk=1;explorerFilters={source:'',type:'',status:'',client:''};explorerBrowse='';explorerChunk=1;render();window.scrollTo(0,0);
 }
 function stats(){
   const total=records().length,received=count('r'),intake=total-count('m');
@@ -200,52 +200,58 @@ const matches=(c,q)=>`${c.name} ${c.gst} ${c.state}`.toLowerCase().includes(q);
 const matchesDoc=(d,q)=>matches(clients[d.i],q)||`${types[d.t]} ${d.s==='m'?'':d.file} ${d.source}`.toLowerCase().includes(q);
 function explorerFiles(){
   let data=records().filter(d=>d.s!=='m');
-  if(explorerView==='source')data=data.filter(d=>d.source===explorerId);
-  else if(explorerView==='type')data=data.filter(d=>d.t===+explorerId);
-  else if(explorerView==='status')data=data.filter(d=>d.s===explorerId);
-  else if(explorerView==='client')data=data.filter(d=>d.i===+explorerId);
+  if(explorerFilters.source)data=data.filter(d=>d.source===explorerFilters.source);
+  if(explorerFilters.type!=='')data=data.filter(d=>d.t===+explorerFilters.type);
+  if(explorerFilters.status)data=data.filter(d=>d.s===explorerFilters.status);
+  if(explorerFilters.client!=='')data=data.filter(d=>d.i===+explorerFilters.client);
   const q=query.trim().toLowerCase();if(q)data=data.filter(d=>matchesDoc(d,q));
   if(explorerSort==='name')data.sort((a,b)=>types[a.t].localeCompare(types[b.t])||names[a.i].localeCompare(names[b.i]));
   else if(explorerSort==='date')data.sort((a,b)=>b.day-a.day||a.id-b.id);
   else if(explorerSort==='client')data.sort((a,b)=>names[a.i].localeCompare(names[b.i])||a.id-b.id);
   return data;
 }
-const explorerTitle=()=>explorerView==='root'?'All documents':explorerView==='source'?explorerId:explorerView==='type'?types[+explorerId]:explorerView==='status'?statusText[explorerId]:names[+explorerId];
+const explorerFilterEntries=()=>Object.entries(explorerFilters).filter(([,v])=>v!=='');
+const explorerBrowseLabel=()=>({source:'Integrations',type:'Document types',status:'Status',client:'Clients'})[explorerBrowse]||'';
+const explorerTitle=()=>{
+  const active=explorerFilterEntries();
+  if(active.length>1)return 'Filtered documents';
+  if(active.length===1){
+    const [k,v]=active[0];
+    return k==='source'?v:k==='type'?types[+v]:k==='status'?statusText[v]:names[+v];
+  }
+  return explorerBrowse?'Browse documents':'All documents';
+};
+const filterSelect=(kind,label,allLabel,options)=>`<label class="explorer-filter ${explorerFilters[kind]?'filtered':''}"><span>${label}</span><select id="filter-${kind}" class="input" aria-label="Filter by ${label}"><option value="">${allLabel}</option>${options.map(([v,text])=>`<option value="${esc(v)}" ${String(explorerFilters[kind])===String(v)?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
 function renderDocsExplorer(){
-  const files=records().filter(d=>d.s!=='m');
-  const ct=pred=>files.filter(pred).length;
-  const item=(key,label,icn,n)=>act('explorer-nav',`${icon(icn)}<span class="tree-label">${label}</span><span class="tree-count">${n}</span>`,`tree-item ${key===explorerView+':'+explorerId||key==='root'&&explorerView==='root'?'active':''}`,`data-id="${key}"`);
-  $('#content').innerHTML=`<div class="explorer">
-    <nav class="card explorer-rail" aria-label="Document folders">
-      <div class="eyebrow">Folders</div>
-      ${item('root','All documents','folder-open',files.length)}
-      <div class="eyebrow">Integrations</div>
-      ${integrationSources().map(s=>item(`source:${s}`,s,'plug',ct(d=>d.source===s))).join('')}
-      <div class="eyebrow">Document types</div>
-      ${types.map((t,i)=>item(`type:${i}`,t,i<2?'file-spreadsheet':'file-text',ct(d=>d.t===i))).join('')}
-      <div class="eyebrow">Status</div>
-      ${['r','q'].map(s=>item(`status:${s}`,statusText[s],statusIcon[s],ct(d=>d.s===s))).join('')}
-      <div class="eyebrow">Clients</div>
-      <div class="tree-scroll">${clients.map(c=>item(`client:${c.i}`,c.name,'users',ct(d=>d.i===c.i))).join('')}</div>
-    </nav>
-    <section class="card explorer-main-card">
-      <div class="row between explorer-toolbar">
-        <nav class="breadcrumb" aria-label="Breadcrumb">${act('explorer-nav','Documents','crumb',`data-id="root"`)}<span>/</span>${explorerView!=='root'?`<span class="crumb-current">${esc(explorerTitle())}</span>`:''}<span>/</span><span class="crumb-current">${monthLabel(month)}</span></nav>
-        <div class="row">
-          <label class="row searchbox">${icon('search')}<input type="search" id="search" aria-label="Search documents" placeholder="Search files..." value="${esc(query)}"></label>
-          <div class="row chart-choice">${['grid','list'].map(k=>act('explorer-layout',icon(k==='grid'?'layout-grid':'list'),'icon '+chosen(k,explorerLayout),`data-id="${k}" aria-label="${titleCase(k)} view" aria-pressed="${explorerLayout===k}"`)).join('')}</div>
-          <select id="explorer-sort" class="input sort-select" aria-label="Sort documents">
-            <option value="name" ${explorerSort==='name'?'selected':''}>Sort: Type</option>
-            <option value="client" ${explorerSort==='client'?'selected':''}>Sort: Client</option>
-            <option value="date" ${explorerSort==='date'?'selected':''}>Sort: Newest</option>
-          </select>
-        </div>
+  const hasFilters=explorerFilterEntries().length>0;
+  const breadcrumb=`${act('explorer-nav','Documents','crumb',`data-id="root"`)}<span>/</span>${explorerBrowse?`<span class="crumb-current">${explorerBrowseLabel()}</span><span>/</span>`:''}${hasFilters?`<span class="crumb-current">${esc(explorerTitle())}</span><span>/</span>`:''}<span class="crumb-current">${monthLabel(month)}</span>`;
+  $('#content').innerHTML=`<section class="card explorer-main-card">
+    <div class="row between explorer-toolbar">
+      <nav class="breadcrumb" aria-label="Breadcrumb">${breadcrumb}</nav>
+      <div class="row explorer-tools">
+        <label class="row searchbox">${icon('search')}<input type="search" id="search" aria-label="Search documents" placeholder="Search files..." value="${esc(query)}"></label>
+        <div class="row chart-choice">${['grid','list'].map(k=>act('explorer-layout',icon(k==='grid'?'layout-grid':'list'),'icon '+chosen(k,explorerLayout),`data-id="${k}" aria-label="${titleCase(k)} view" aria-pressed="${explorerLayout===k}"`)).join('')}</div>
+        <select id="explorer-sort" class="input sort-select" aria-label="Sort documents">
+          <option value="name" ${explorerSort==='name'?'selected':''}>Sort: Type</option>
+          <option value="client" ${explorerSort==='client'?'selected':''}>Sort: Client</option>
+          <option value="date" ${explorerSort==='date'?'selected':''}>Sort: Newest</option>
+        </select>
       </div>
-      <div id="explorer-main"></div>
-    </section>
-  </div>`;
+    </div>
+    <div class="explorer-filters" aria-label="Document filters">
+      ${filterSelect('source','Integration','All integrations',integrationSources().map(s=>[s,s]))}
+      ${filterSelect('type','Document type','All types',types.map((t,i)=>[i,t]))}
+      ${filterSelect('status','Status','All statuses',[['r','Received'],['q','In review']])}
+      ${filterSelect('client','Client','All clients',clients.map(c=>[c.i,c.name]))}
+    </div>
+    <div id="explorer-main"></div>
+  </section>`;
   $('#search').oninput=e=>{query=e.target.value;explorerChunk=1;renderExplorerMain()};
   $('#explorer-sort').onchange=e=>{explorerSort=e.target.value;explorerChunk=1;renderExplorerMain()};
+  $$('.explorer-filters select').forEach(select=>select.onchange=e=>{
+    const kind=e.target.id.replace('filter-','');
+    explorerFilters[kind]=e.target.value;explorerBrowse='';explorerChunk=1;renderDocsExplorer();
+  });
   renderExplorerMain();
 }
 const fileCard=d=>{const c=clients[d.i];return `<button class="file-card" data-act="doc" data-id="${d.id}">
@@ -255,22 +261,37 @@ const fileCard=d=>{const c=clients[d.i];return `<button class="file-card" data-a
   <small class="file-name">${esc(d.file)}</small></button>`};
 function renderExplorerMain(){
   const el=$('#explorer-main');if(!el)return;
-  const data=explorerFiles();
-  const folderCard=(key,label,icn,n,sub)=>`<button class="folder-card" data-act="explorer-nav" data-id="${key}">${icon(icn)}<span><b>${label}</b><small>${n} file${n===1?'':'s'}${sub?' · '+sub:''}</small></span>${icon('chevron-right')}</button>`;
-  const pg=(i,label,cls='')=>act('explorer-chunk',label,`icon ${cls} ${chosen(i,explorerChunk)}`,`data-id="${i}" ${i<1||i>Math.ceil(data.length/24)?'disabled':''} aria-label="Page ${i}"`);
-  if(explorerView==='root'&&!query.trim()){
-    el.innerHTML=`<div class="explorer-head"><h2>Browse documents</h2><span class="count">${data.length} files · ${monthLabel(month)}</span></div>
-      <h3 class="explorer-h3">Integrations</h3><div class="folder-grid">${integrationSources().map(s=>folderCard(`source:${s}`,s,'plug',data.filter(d=>d.source===s).length)).join('')}</div>
-      <h3 class="explorer-h3">Document types</h3><div class="folder-grid">${types.map((t,i)=>folderCard(`type:${i}`,t,i<2?'file-spreadsheet':'file-text',data.filter(d=>d.t===i).length)).join('')}</div>
-      <h3 class="explorer-h3">Recent files</h3><div class="file-grid">${[...data].sort((a,b)=>b.day-a.day||a.id-b.id).slice(0,8).map(fileCard).join('')}</div>`;
+  const data=explorerFiles(),active=explorerFilterEntries();
+  const folderCard=(key,label,icn,meta)=>`<button class="folder-card" data-act="explorer-nav" data-id="${esc(key)}">${icon(icn)}<span><b>${esc(label)}</b><small>${esc(meta)}</small></span>${icon('chevron-right')}</button>`;
+  const fileCount=pred=>data.filter(pred).length;
+  if(!active.length&&!query.trim()){
+    if(!explorerBrowse){
+      el.innerHTML=`<div class="explorer-head"><h2>Browse documents</h2><span class="count">${data.length} files · ${monthLabel(month)}</span></div>
+        <div class="folder-grid browse-grid">
+          ${folderCard('browse:source','Integrations','plug',`${integrationSources().length} folders`)}
+          ${folderCard('browse:type','Document types','files',`${types.length} folders`)}
+          ${folderCard('browse:status','Status','list-checks','2 folders')}
+          ${folderCard('browse:client','Clients','users',`${clients.length} folders`)}
+        </div>
+        <h3 class="explorer-h3">Recent files</h3><div class="file-grid">${[...data].sort((a,b)=>b.day-a.day||a.id-b.id).slice(0,8).map(fileCard).join('')}</div>`;
+      return;
+    }
+    const folders=explorerBrowse==='source'?integrationSources().map(s=>folderCard(`source:${s}`,s,'plug',`${fileCount(d=>d.source===s)} files`)):
+      explorerBrowse==='type'?types.map((t,i)=>folderCard(`type:${i}`,t,i<2?'file-spreadsheet':'file-text',`${fileCount(d=>d.t===i)} files`)):
+      explorerBrowse==='status'?['r','q'].map(s=>folderCard(`status:${s}`,statusText[s],statusIcon[s],`${fileCount(d=>d.s===s)} files`)):
+      clients.map(c=>folderCard(`client:${c.i}`,c.name,'users',`${fileCount(d=>d.i===c.i)} files`));
+    el.innerHTML=`<div class="explorer-head"><h2>${explorerBrowseLabel()}</h2><span class="count">${folders.length} folders</span></div><div class="folder-grid">${folders.join('')}</div>`;
     return;
   }
-  if(!data.length){el.innerHTML=`<div class="empty">${icon('folder-open')}<strong>No files in this folder</strong><span>Try a different folder or search.</span>${act('explorer-clear','Back to all documents','btn')}</div>`;return}
+  if(!data.length){el.innerHTML=`<div class="empty">${icon('folder-open')}<strong>No files match these filters</strong><span>Try another folder, filter, or search.</span>${act('explorer-clear','Clear filters','btn')}</div>`;return}
   const limit=explorerLayout==='grid'?24:10,pagesN=Math.ceil(data.length/limit);
   explorerChunk=Math.min(explorerChunk,pagesN);const start=(explorerChunk-1)*limit,pageData=data.slice(start,start+limit);
+  const pg=(i,label,cls='')=>act('explorer-chunk',label,`icon ${cls} ${chosen(i,explorerChunk)}`,`data-id="${i}" ${i<1||i>pagesN?'disabled':''} aria-label="Page ${i}"`);
+  const chips=active.map(([k,v])=>`<button class="filter-chip" data-act="explorer-remove-filter" data-id="${k}"><span>${k==='source'?'Integration':k==='type'?'Type':k==='status'?'Status':'Client'}: ${esc(k==='source'?v:k==='type'?types[+v]:k==='status'?statusText[v]:names[+v])}</span>${icon('x')}</button>`).join('');
   const body=explorerLayout==='grid'?`<div class="file-grid">${pageData.map(fileCard).join('')}</div>`:
     `<div class="file-list">${pageData.map(d=>`<button class="file-row" data-act="doc" data-id="${d.id}">${icon(d.t<2?'file-spreadsheet':'file-text')}<span class="file-row-main"><b>${types[d.t]}</b><small>${esc(d.file)}</small></span><span>${clients[d.i].name}</span><span class="file-src">${esc(d.source)}</span><span>${d.day} ${shortMonth(month)} 2026</span>${tag(d.s)}${icon('chevron-right')}</button>`).join('')}</div>`;
-  el.innerHTML=`<div class="explorer-head"><h2>${esc(explorerTitle())}</h2><span class="count">${data.length} file${data.length===1?'':'s'}</span></div>${body}
+  el.innerHTML=`${chips?`<div class="filter-chips">${chips}<button class="filter-chip clear" data-act="explorer-clear">Clear all</button></div>`:''}
+    <div class="explorer-head"><h2>${esc(explorerTitle())}</h2><span class="count">${data.length} file${data.length===1?'':'s'}</span></div>${body}
     ${pagesN>1?`<div class="row between foot"><span>${start+1}–${Math.min(start+limit,data.length)} of ${data.length} files</span><div class="row">${pg(explorerChunk-1,icon('chevron-left'))}${Array.from({length:pagesN},(_,i)=>i+1).filter(i=>Math.abs(i-explorerChunk)<3||pagesN<=5).map(i=>pg(i,i,'num')).join('')}${pg(explorerChunk+1,icon('chevron-right'))}</div></div>`:''}`;
 }
 
@@ -585,13 +606,20 @@ const actions={
   'remove-integration'(id){pendingRemove=integrations.find(x=>x.uid===id);if(pendingRemove)show('Remove integration?',`<p>Remove <b>${esc(pendingRemove.name)}</b> (${typeById(pendingRemove.type).name})? Documents already imported stay in the library with their source recorded. This is simulated.</p><div class="row end">${act('close','Keep it','btn')}${act('confirm-remove',icon('trash-2')+'Remove','btn primary')}</div>`)},
   'confirm-remove'(){if(pendingRemove){integrations=integrations.filter(x=>x.uid!==pendingRemove.uid);toast(`${pendingRemove.name} removed (simulated).`);pendingRemove=null;if(page!=='integrations')go('integrations');else renderIntegrations()}},
   'explorer-nav'(id){
-    if(id==='root'){explorerView='root';explorerId=null}
-    else{const cut=id.indexOf(':');explorerView=id.slice(0,cut);explorerId=id.slice(cut+1)}
+    if(id==='root'){
+      explorerFilters={source:'',type:'',status:'',client:''};explorerBrowse='';query='';
+    }else if(id.startsWith('browse:')){
+      explorerFilters={source:'',type:'',status:'',client:''};explorerBrowse=id.slice(7);query='';
+    }else{
+      const cut=id.indexOf(':'),kind=id.slice(0,cut),value=id.slice(cut+1);
+      explorerFilters={source:'',type:'',status:'',client:''};explorerFilters[kind]=value;explorerBrowse=kind;
+    }
     explorerChunk=1;renderDocsExplorer();
   },
   'explorer-layout'(id){explorerLayout=id;renderDocsExplorer()},
   'explorer-chunk'(id){explorerChunk=id;renderExplorerMain()},
-  'explorer-clear'(){query='';explorerView='root';explorerId=null;explorerChunk=1;render()}
+  'explorer-remove-filter'(kind){explorerFilters[kind]='';explorerBrowse='';explorerChunk=1;renderDocsExplorer()},
+  'explorer-clear'(){explorerFilters={source:'',type:'',status:'',client:''};explorerBrowse='';query='';explorerChunk=1;renderDocsExplorer()}
 };
 document.addEventListener('click',e=>{
   const target=e.target.closest('[data-act],[data-go]');
