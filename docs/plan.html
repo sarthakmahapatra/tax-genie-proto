@@ -160,7 +160,7 @@ arrived. The CA can confirm the revision or keep both as separate reports.</p>
 </thead>
 <tbody><tr>
 <td>P0 · Core workflow</td>
-<td>Client and GST registration registry, manual uploads, extensible integrations (Gmail first; multiple connections per type, each with its own scope and schedule) and historical imports, original downloads, classification, local LLM suggestions, review and corrections, durable retry, safe file handling</td>
+<td>Client and GST registration registry, manual uploads, read-only Gmail sync and historical imports, original downloads, classification, local LLM suggestions, review and corrections, durable retry, safe file handling</td>
 </tr>
 <tr>
 <td>P1 · Complete before local v1 release</td>
@@ -168,7 +168,7 @@ arrived. The CA can confirm the revision or keep both as separate reports.</p>
 </tr>
 <tr>
 <td>Deferred</td>
-<td>OCR/vision, transaction or line-item extraction, reconciliation, tax calculations, GST filing, merchant reminders, sending email, following email links, push sync, cloud deployment, multiple workspaces</td>
+<td>OCR/vision, transaction or line-item extraction, reconciliation, tax calculations, GST filing, merchant reminders, sending email, following email links, multiple inboxes, Gmail push, cloud deployment</td>
 </tr>
 </tbody></table></div>
 <p>V1 extracts limited metadata for classification. Checklist completion describes
@@ -176,7 +176,7 @@ documents received against a CA-defined list; it makes no determination about
 statutory obligations, filing status or tax correctness.</p>
 </section>
 <section id="part-2"><h2><a href="#part-2">02</a>Local architecture and infrastructure</h2><figure><div class="pipeline">
-<div><b>01 &nbsp; Collect</b>Integration attachments<br>Manual uploads</div><i>→</i>
+<div><b>01 &nbsp; Collect</b>Gmail attachments<br>Manual uploads</div><i>→</i>
 <div><b>02 &nbsp; Organise</b>Private files<br>PostgreSQL jobs</div><i>→</i>
 <div><b>03 &nbsp; Classify</b>Rules first<br>Local suggestions</div><i>→</i>
 <div><b>04 &nbsp; Confirm</b>Review queue<br>Client checklist</div>
@@ -330,8 +330,8 @@ reporting period as calendar dates independent of the email timestamp.</p>
 <td>Sender address → candidate client and optional registration. Support shared senders and multiple mappings.</td>
 </tr>
 <tr>
-<td><code>integrations</code>, <code>sync_jobs</code></td>
-<td>Integration type, connection name, account identity, encrypted token reference, scope (clients, document types, folders/labels), polling interval, initial boundary, cursor, last success, sync kind, requested range, page cursor, status, counters and errors. One row per connection; multiple connections of the same type are allowed.</td>
+<td><code>gmail_accounts</code>, <code>sync_jobs</code></td>
+<td>Mailbox identity, encrypted token reference, initial boundary, history cursor, last success, sync kind, requested range, page cursor, status, counters and errors.</td>
 </tr>
 <tr>
 <td><code>emails</code>, <code>uploads</code></td>
@@ -399,14 +399,6 @@ reclaim expired leases, and prevent stale workers from committing a result.
 Use unique work keys, bounded retries with backoff and jitter, and respect
 provider delay instructions. Pause on authentication failure. Show exhausted
 jobs with a reason and a retry action. Keep polling responsive during backfill.</p>
-<h3>Integration registry</h3>
-<p>All sources — Gmail, Outlook, Google Drive, OneDrive, local folders, API/webhook
-and manual uploads — go through one ingestion interface: record source, store bytes,
-classify, review. Each connection is independent: its own type, account, scope
-(clients, document types, folders/labels), polling interval, cursor and history.
-Multiple connections of the same type are allowed (for example two Gmail inboxes).
-Build the Gmail adapter first, then add adapters behind the same interface; a
-paused, disconnected or unauthorised connection never blocks the others.</p>
 <h3>Gmail connection and incremental sync</h3>
 <ul>
 <li>One shared personal Gmail, OAuth 2.0 Web client, <code>gmail.readonly</code> only.
@@ -549,7 +541,7 @@ evaluation data. Use reviewed corrections for future evaluations with consent.</
 </tr>
 <tr>
 <td>Documents</td>
-<td>Finder-style browser: breadcrumb navigation, browse categories and folder/file cards, grid/list views, search, pagination, sorting and compact combined filters for integration, client, type and status; manual upload</td>
+<td>Manual upload, search, pagination, sorting and filters for client, GSTIN, type, reporting period, received date, sender, source and state</td>
 </tr>
 <tr>
 <td>Document detail</td>
@@ -600,7 +592,7 @@ return a job ID. Support pagination, field validation and idempotent retries.</p
 </tr>
 <tr>
 <td>Gmail</td>
-<td><code>GET/POST /integrations</code>, <code>PATCH /integrations/{id}</code>, <code>POST /integrations/{id}/connect</code>, <code>POST /integrations/{id}/disconnect</code>, <code>GET /integrations/{id}/status</code>, <code>POST /integrations/{id}/sync</code> (Gmail OAuth: <code>GET /gmail/connect</code>, <code>GET /gmail/callback</code>)</td>
+<td><code>GET /gmail/connect</code>, <code>GET /gmail/callback</code>, <code>GET /gmail/status</code>, <code>POST /gmail/disconnect</code></td>
 </tr>
 <tr>
 <td>Processing</td>

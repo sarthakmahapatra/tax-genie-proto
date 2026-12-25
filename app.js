@@ -9,7 +9,7 @@ const detail=(a,b)=>`<div class="row between detail"><span>${a}</span><b>${b}</b
 const titleCase=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const monthLabel=m=>new Date(2026,m,1).toLocaleString('en-IN',{month:'long',year:'numeric'});
 const shortMonth=m=>monthLabel(m).slice(0,3);
-const pages={home:'Document overview',clients:'Clients',docs:'Documents',review:'Review queue',integrations:'Integrations',scope:'Scope'};
+const pages={home:'Document overview',clients:'Clients',docs:'Documents',review:'Review queue',sync:'Gmail sync'};
 const names=['Apex Textiles','Sunrise Foods','Vertex Technologies','Greenleaf Retail','Orbit Logistics','Prism Industries','Lotus Trading Co.','Bluewave Exports','Zenith Pharma','Kaveri Motors','Silverline Metals','Saffron Organics','Nexus Systems','Veda Fabrics','Everest Tools','Riverstone Infra','Aranya Design','Bharat Ceramics','Kohinoor Prints','Pearl Packaging','Axis Components','Oak & Pine','Vista Energy','Mayur Electricals','Ember Media','Cobalt Telecom','Pioneer Plastics','Nila Enterprises','Skyline Ventures','Horizon Furnishings','Shanti Traders','Cedar Healthcare'];
 const types=['Sales register','Purchase register','GSTR-2B','Bank statement','GSTR-1'];
 const states=['Maharashtra','Gujarat','Karnataka','Tamil Nadu','Delhi','Odisha'];
@@ -34,44 +34,6 @@ function logo(c){
   return `<span class="logo" style="--bg:${bg};--fg:${fg}">${c.i<6?`<svg viewBox="0 0 30 30" aria-hidden="true">${paths}</svg>`:`<b style="color:inherit">${c.name.split(' ').slice(0,2).map(w=>w[0]).join('')}</b>`}</span>`;
 }
 const identity=c=>`${logo(c)}<span><b>${c.name}</b><small>${c.gst}</small></span>`;
-// Integration types: Gmail is the first supported type; every type shares one
-// ingestion path. Adding a connection never changes the type definitions.
-const integrationTypes=[
- {id:'gmail',name:'Gmail',icon:'mail',auth:'OAuth 2.0 · gmail.readonly',cadence:'Every 3 minutes',scopeHint:'Inbound attachments from first connection',status:'Ready',statusClass:'connected',placeholder:'documents@example.com',accountLabel:'Gmail address',fields:'PDF, spreadsheets, ZIP'},
- {id:'outlook',name:'Outlook',icon:'mail',auth:'Microsoft Graph · Mail.Read',cadence:'Every 5 minutes',scopeHint:'Inbound attachments from first connection',status:'Prototype',statusClass:'prototype',placeholder:'team@firm.in',accountLabel:'Microsoft account',fields:'PDF, spreadsheets, ZIP'},
- {id:'google-drive',name:'Google Drive',icon:'folder-sync',auth:'OAuth 2.0 · drive.readonly',cadence:'Every 5 minutes',scopeHint:'Selected folders only',status:'Prototype',statusClass:'prototype',placeholder:'GST documents folder',accountLabel:'Folder or shared drive',fields:'PDF, spreadsheets, ZIP'},
- {id:'onedrive',name:'OneDrive',icon:'cloud',auth:'Microsoft Graph · Files.Read',cadence:'Every 5 minutes',scopeHint:'Selected folders only',status:'Prototype',statusClass:'prototype',placeholder:'GST documents folder',accountLabel:'Folder or shared drive',fields:'PDF, spreadsheets, ZIP'},
- {id:'local-folder',name:'Local folder',icon:'folder',auth:'No account · host path',cadence:'Watches for new files',scopeHint:'One watched folder per connection',status:'Prototype',statusClass:'prototype',placeholder:'/Users/you/Documents/GST inbox',accountLabel:'Folder path',fields:'PDF, spreadsheets, ZIP'},
- {id:'api',name:'API / Webhook',icon:'link-2',auth:'Signed webhook token',cadence:'Push on receipt',scopeHint:'Files posted to a workspace endpoint',status:'Planned',statusClass:'planned',placeholder:'https://…/api/intake',accountLabel:'Endpoint or token label',fields:'PDF, spreadsheets, JSON, ZIP'}
-];
-const typeById=id=>integrationTypes.find(t=>t.id===id)||integrationTypes[0];
-let integrations=[
- {uid:1,type:'gmail',name:'Main office inbox',account:'documents@example.com',enabled:true,lastSync:'2 min ago',polling:'Every 3 minutes',mode:'From first connection',clients:'All clients',docTypes:'All document types',files:112,status:'Connected'},
- {uid:2,type:'gmail',name:'Partner inbox',account:'partners@example.com',enabled:true,lastSync:'18 min ago',polling:'Every 3 minutes',mode:'From first connection',clients:'All clients',docTypes:'All document types',files:36,status:'Connected'},
- {uid:3,type:'google-drive',name:'Client documents',account:'GST documents folder',enabled:true,lastSync:'1 hour ago',polling:'Every 5 minutes',mode:'Selected folders',clients:'All clients',docTypes:'All document types',files:48,status:'Connected'},
- {uid:4,type:'local-folder',name:'GST inbox folder',account:'~/Documents/GST inbox',enabled:false,lastSync:'Yesterday',polling:'Watches for new files',mode:'Single folder',clients:'All clients',docTypes:'All document types',files:21,status:'Paused'}
-];
-let nextUid=5,expandedIntegration=1,scopeFilter='all',sourceFilter='',pendingRemove=null;
-let explorerFilters={source:'',type:'',status:'',client:''},explorerBrowse='',explorerLayout='grid',explorerSort='name',explorerChunk=1;
-const scopeItems=[
- {p:'p0',area:'Registry',detail:'Clients, multiple GSTIN registrations, sender mappings and shared senders.'},
- {p:'p0',area:'Ingestion',detail:'Manual uploads plus every enabled integration. Gmail is first; all types share storage, classification and review.'},
- {p:'p0',area:'Classification',detail:'Rules first; local LLM only when a field scores below 0.80. Field-level confidence for type, client/registration and period.'},
- {p:'p0',area:'Review',detail:'Review queue, accept / edit / reject suggestions, and an audit trail for manual decisions.'},
- {p:'p0',area:'Dashboard',detail:'Client → registration → financial year → reporting period checklist: received, in review, missing.'},
- {p:'p1',area:'Bulk & history',detail:'Bulk corrections, reclassification, version history and configurable checklists.'},
- {p:'p1',area:'Quality & operations',detail:'Classification metrics, durable retry, backup and tested restore.'},
- {p:'deferred',area:'Extraction & calculations',detail:'OCR/vision, transaction or line-item extraction, reconciliation, tax calculations.'},
- {p:'deferred',area:'Filing & outreach',detail:'GST filing, merchant reminders, sending email, following email links.'},
- {p:'deferred',area:'Cloud & access',detail:'Public deployment, login and role-based access, push sync, multiple workspaces.'}
-];
-const taxonomy=[
- ['GST forms and statements',['GSTR-1','GSTR-2','GSTR-2A','GSTR-2B','GSTR-3B','GSTR-4','GSTR-6','GSTR-7','GSTR-8','GSTR-9','GSTR-9C','CMP-08']],
- ['Accounting',['Sales register','Purchase register','Ledger','Trial balance','Bank statement','Cash book']],
- ['Income tax and TDS',['Form 16','Form 16A','Form 24Q','Form 26Q','Form 26AS','AIS','TIS']],
- ['Transactions',['Invoice','Credit note','Debit note','E-invoice','E-way bill']],
- ['Other',['Registration document','Unknown']]
-];
 let page='home',month=3,mode='line',filter='',query='',sort=0,chunk=1,timer;
 const store=new Map(),syncLog=[];
 function records(m=month){
@@ -82,8 +44,7 @@ function records(m=month){
   const data=Array.from({length:160},(_,id)=>{
     const i=Math.floor(id/5),t=id%5,n=slots.indexOf(id);
     const s=m===3?patterns[i%8][t]:(n>=target?'m':n%14===0?'q':'r');
-    const source=['Gmail · Main office inbox','Gmail · Partner inbox','Google Drive · Client documents','Local folder · GST inbox folder'][id%4];
-    return {id,i,t,s,source,file:`${names[i].split(' ')[0]}_${types[t].replaceAll(' ','_')}_${shortMonth(m)}_2026.${[0,1].includes(t)?'xlsx':'pdf'}`};
+    return {id,i,t,s,source:'Gmail',file:`${names[i].split(' ')[0]}_${types[t].replaceAll(' ','_')}_${shortMonth(m)}_2026.${[0,1].includes(t)?'xlsx':'pdf'}`};
   });
   // Distribute arrivals into the same two-day buckets used by the chart.
   const days=[2,6,5,9,4,7,12,8,6,10,9,13,7,9,13].flatMap((n,j)=>Array.from({length:n},(_,k)=>Math.min(2*j+k%2+1,new Date(2026,m+1,0).getDate())));
@@ -100,33 +61,29 @@ function renderNav(){
   const node=(k,label,sym)=>navTo(k,icon(sym)+label+(k==='review'&&count('q')?`<span class="badge">${count('q')}</span>`:''),`navitem ${chosen(k,page)}`);
   $('#nav').innerHTML=act('profile',`<span class="logo">${icon('building-2')}</span><span><b>Mehta & Co.</b><small>CA workspace</small></span>${icon('chevrons-up-down')}`,'firm')+
     `<div class="eyebrow">Workspace</div>${node('home','Overview','layout-dashboard')}${node('clients','Clients','users')}${node('docs','Documents','files')}${node('review','Review queue','inbox')}
-    <div class="eyebrow">Integrations</div>${node('integrations','Integrations','plug')}
-    <div class="eyebrow">Configure</div>${node('scope','Scope','crosshair')}`;
+    <div class="eyebrow">Integration</div>${node('sync','Gmail sync','mail')}`;
 }
 function render(){
   renderNav();
   $('#title').textContent=pages[page];
   document.title=`TaxGenie · ${pages[page]}`;
   $('#period').innerHTML=icon('calendar-days')+monthLabel(month)+icon('chevron-down');
-  $('#period').hidden=['integrations','scope'].includes(page);
+  $('#period').hidden=page==='sync';
   $('#stats').innerHTML=page==='home'?stats():'';
   if(page==='home'){drawPlot();bindLegend()}
-  if(page==='integrations')return renderIntegrations();
-  if(page==='scope')return renderScope();
-  if(page==='docs')return renderDocsExplorer();
+  if(page==='sync')return renderSync();
   const title={home:'Client checklist',clients:'Client directory',docs:'Document library',review:'Needs review'}[page];
   const clientView=['home','clients'].includes(page);
   $('#content').innerHTML=`<section class="card list">
    <div class="row between list-toolbar"><h2 class="row">${title}<span class="count" id="count"></span></h2>
      <div class="row"><label class="row searchbox">${icon('search')}<input type="search" id="search" aria-label="Search ${clientView?'clients':'documents'}" placeholder="Search ${clientView?'clients':'documents'}..." value="${esc(query)}"></label>
-     ${page==='review'?'':act('filter',icon('sliders-horizontal')+(filter?statusText[filter]:'Filter'),'btn '+(filter?'filtered':''))}
-     ${['docs','review'].includes(page)?act('sourcefilter',icon('plug')+(sourceFilter?sourceFilter.split(' · ')[0]:'All sources'),'btn '+(sourceFilter?'filtered':'')):''}</div>
+     ${page==='review'?'':act('filter',icon('sliders-horizontal')+(filter?statusText[filter]:'Filter'),'btn '+(filter?'filtered':''))}</div>
    </div><div id="results"></div></section>`;
   renderTable();
   $('#search').oninput=e=>{query=e.target.value;chunk=1;renderTable()};
 }
 function go(k,f=''){
-  closeAll();page=k;query='';filter=f;sourceFilter='';sort=0;chunk=1;explorerFilters={source:'',type:'',status:'',client:''};explorerBrowse='';explorerChunk=1;render();window.scrollTo(0,0);
+  closeAll();page=k;query='';filter=f;sort=0;chunk=1;render();window.scrollTo(0,0);
 }
 function stats(){
   const total=records().length,received=count('r'),intake=total-count('m');
@@ -197,108 +154,11 @@ function drawPlot(){
   });
 }
 const matches=(c,q)=>`${c.name} ${c.gst} ${c.state}`.toLowerCase().includes(q);
-const matchesDoc=(d,q)=>matches(clients[d.i],q)||`${types[d.t]} ${d.s==='m'?'':d.file} ${d.source}`.toLowerCase().includes(q);
-function explorerFiles(){
-  let data=records().filter(d=>d.s!=='m');
-  if(explorerFilters.source)data=data.filter(d=>d.source===explorerFilters.source);
-  if(explorerFilters.type!=='')data=data.filter(d=>d.t===+explorerFilters.type);
-  if(explorerFilters.status)data=data.filter(d=>d.s===explorerFilters.status);
-  if(explorerFilters.client!=='')data=data.filter(d=>d.i===+explorerFilters.client);
-  const q=query.trim().toLowerCase();if(q)data=data.filter(d=>matchesDoc(d,q));
-  if(explorerSort==='name')data.sort((a,b)=>types[a.t].localeCompare(types[b.t])||names[a.i].localeCompare(names[b.i]));
-  else if(explorerSort==='date')data.sort((a,b)=>b.day-a.day||a.id-b.id);
-  else if(explorerSort==='client')data.sort((a,b)=>names[a.i].localeCompare(names[b.i])||a.id-b.id);
-  return data;
-}
-const explorerFilterEntries=()=>Object.entries(explorerFilters).filter(([,v])=>v!=='');
-const explorerBrowseLabel=()=>({source:'Integrations',type:'Document types',status:'Status',client:'Clients'})[explorerBrowse]||'';
-const explorerTitle=()=>{
-  const active=explorerFilterEntries();
-  if(active.length>1)return 'Filtered documents';
-  if(active.length===1){
-    const [k,v]=active[0];
-    return k==='source'?v:k==='type'?types[+v]:k==='status'?statusText[v]:names[+v];
-  }
-  return explorerBrowse?'Browse documents':'All documents';
-};
-const filterSelect=(kind,label,allLabel,options)=>`<label class="explorer-filter ${explorerFilters[kind]?'filtered':''}"><span>${label}</span><select id="filter-${kind}" class="input" aria-label="Filter by ${label}"><option value="">${allLabel}</option>${options.map(([v,text])=>`<option value="${esc(v)}" ${String(explorerFilters[kind])===String(v)?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
-function renderDocsExplorer(){
-  const hasFilters=explorerFilterEntries().length>0;
-  const breadcrumb=`${act('explorer-nav','Documents','crumb',`data-id="root"`)}<span>/</span>${explorerBrowse?`<span class="crumb-current">${explorerBrowseLabel()}</span><span>/</span>`:''}${hasFilters?`<span class="crumb-current">${esc(explorerTitle())}</span><span>/</span>`:''}<span class="crumb-current">${monthLabel(month)}</span>`;
-  $('#content').innerHTML=`<section class="card explorer-main-card">
-    <div class="row between explorer-toolbar">
-      <nav class="breadcrumb" aria-label="Breadcrumb">${breadcrumb}</nav>
-      <div class="row explorer-tools">
-        <label class="row searchbox">${icon('search')}<input type="search" id="search" aria-label="Search documents" placeholder="Search files..." value="${esc(query)}"></label>
-        <div class="row chart-choice">${['grid','list'].map(k=>act('explorer-layout',icon(k==='grid'?'layout-grid':'list'),'icon '+chosen(k,explorerLayout),`data-id="${k}" aria-label="${titleCase(k)} view" aria-pressed="${explorerLayout===k}"`)).join('')}</div>
-        <select id="explorer-sort" class="input sort-select" aria-label="Sort documents">
-          <option value="name" ${explorerSort==='name'?'selected':''}>Sort: Type</option>
-          <option value="client" ${explorerSort==='client'?'selected':''}>Sort: Client</option>
-          <option value="date" ${explorerSort==='date'?'selected':''}>Sort: Newest</option>
-        </select>
-      </div>
-    </div>
-    <div class="explorer-filters" aria-label="Document filters">
-      ${filterSelect('source','Integration','All integrations',integrationSources().map(s=>[s,s]))}
-      ${filterSelect('type','Document type','All types',types.map((t,i)=>[i,t]))}
-      ${filterSelect('status','Status','All statuses',[['r','Received'],['q','In review']])}
-      ${filterSelect('client','Client','All clients',clients.map(c=>[c.i,c.name]))}
-    </div>
-    <div id="explorer-main"></div>
-  </section>`;
-  $('#search').oninput=e=>{query=e.target.value;explorerChunk=1;renderExplorerMain()};
-  $('#explorer-sort').onchange=e=>{explorerSort=e.target.value;explorerChunk=1;renderExplorerMain()};
-  $$('.explorer-filters select').forEach(select=>select.onchange=e=>{
-    const kind=e.target.id.replace('filter-','');
-    explorerFilters[kind]=e.target.value;explorerBrowse='';explorerChunk=1;renderDocsExplorer();
-  });
-  renderExplorerMain();
-}
-const fileCard=d=>{const c=clients[d.i];return `<button class="file-card" data-act="doc" data-id="${d.id}">
-  <span class="file-icon ${d.s==='q'?'review':''}">${icon(d.t<2?'file-spreadsheet':'file-text')}</span>
-  <b>${types[d.t]}</b><small>${c.name}</small><small class="file-src">${esc(d.source)}</small>
-  <span class="file-meta"><span>${d.day} ${shortMonth(month)} 2026</span>${tag(d.s)}</span>
-  <small class="file-name">${esc(d.file)}</small></button>`};
-function renderExplorerMain(){
-  const el=$('#explorer-main');if(!el)return;
-  const data=explorerFiles(),active=explorerFilterEntries();
-  const folderCard=(key,label,icn,meta)=>`<button class="folder-card" data-act="explorer-nav" data-id="${esc(key)}">${icon(icn)}<span><b>${esc(label)}</b><small>${esc(meta)}</small></span>${icon('chevron-right')}</button>`;
-  const fileCount=pred=>data.filter(pred).length;
-  if(!active.length&&!query.trim()){
-    if(!explorerBrowse){
-      el.innerHTML=`<div class="explorer-head"><h2>Browse documents</h2><span class="count">${data.length} files · ${monthLabel(month)}</span></div>
-        <div class="folder-grid browse-grid">
-          ${folderCard('browse:source','Integrations','plug',`${integrationSources().length} folders`)}
-          ${folderCard('browse:type','Document types','files',`${types.length} folders`)}
-          ${folderCard('browse:status','Status','list-checks','2 folders')}
-          ${folderCard('browse:client','Clients','users',`${clients.length} folders`)}
-        </div>
-        <h3 class="explorer-h3">Recent files</h3><div class="file-grid">${[...data].sort((a,b)=>b.day-a.day||a.id-b.id).slice(0,8).map(fileCard).join('')}</div>`;
-      return;
-    }
-    const folders=explorerBrowse==='source'?integrationSources().map(s=>folderCard(`source:${s}`,s,'plug',`${fileCount(d=>d.source===s)} files`)):
-      explorerBrowse==='type'?types.map((t,i)=>folderCard(`type:${i}`,t,i<2?'file-spreadsheet':'file-text',`${fileCount(d=>d.t===i)} files`)):
-      explorerBrowse==='status'?['r','q'].map(s=>folderCard(`status:${s}`,statusText[s],statusIcon[s],`${fileCount(d=>d.s===s)} files`)):
-      clients.map(c=>folderCard(`client:${c.i}`,c.name,'users',`${fileCount(d=>d.i===c.i)} files`));
-    el.innerHTML=`<div class="explorer-head"><h2>${explorerBrowseLabel()}</h2><span class="count">${folders.length} folders</span></div><div class="folder-grid">${folders.join('')}</div>`;
-    return;
-  }
-  if(!data.length){el.innerHTML=`<div class="empty">${icon('folder-open')}<strong>No files match these filters</strong><span>Try another folder, filter, or search.</span>${act('explorer-clear','Clear filters','btn')}</div>`;return}
-  const limit=explorerLayout==='grid'?24:10,pagesN=Math.ceil(data.length/limit);
-  explorerChunk=Math.min(explorerChunk,pagesN);const start=(explorerChunk-1)*limit,pageData=data.slice(start,start+limit);
-  const pg=(i,label,cls='')=>act('explorer-chunk',label,`icon ${cls} ${chosen(i,explorerChunk)}`,`data-id="${i}" ${i<1||i>pagesN?'disabled':''} aria-label="Page ${i}"`);
-  const chips=active.map(([k,v])=>`<button class="filter-chip" data-act="explorer-remove-filter" data-id="${k}"><span>${k==='source'?'Integration':k==='type'?'Type':k==='status'?'Status':'Client'}: ${esc(k==='source'?v:k==='type'?types[+v]:k==='status'?statusText[v]:names[+v])}</span>${icon('x')}</button>`).join('');
-  const body=explorerLayout==='grid'?`<div class="file-grid">${pageData.map(fileCard).join('')}</div>`:
-    `<div class="file-list">${pageData.map(d=>`<button class="file-row" data-act="doc" data-id="${d.id}">${icon(d.t<2?'file-spreadsheet':'file-text')}<span class="file-row-main"><b>${types[d.t]}</b><small>${esc(d.file)}</small></span><span>${clients[d.i].name}</span><span class="file-src">${esc(d.source)}</span><span>${d.day} ${shortMonth(month)} 2026</span>${tag(d.s)}${icon('chevron-right')}</button>`).join('')}</div>`;
-  el.innerHTML=`${chips?`<div class="filter-chips">${chips}<button class="filter-chip clear" data-act="explorer-clear">Clear all</button></div>`:''}
-    <div class="explorer-head"><h2>${esc(explorerTitle())}</h2><span class="count">${data.length} file${data.length===1?'':'s'}</span></div>${body}
-    ${pagesN>1?`<div class="row between foot"><span>${start+1}–${Math.min(start+limit,data.length)} of ${data.length} files</span><div class="row">${pg(explorerChunk-1,icon('chevron-left'))}${Array.from({length:pagesN},(_,i)=>i+1).filter(i=>Math.abs(i-explorerChunk)<3||pagesN<=5).map(i=>pg(i,i,'num')).join('')}${pg(explorerChunk+1,icon('chevron-right'))}</div></div>`:''}`;
-}
-
+const matchesDoc=(d,q)=>matches(clients[d.i],q)||`${types[d.t]} ${d.s==='m'?'':d.file}`.toLowerCase().includes(q);
 function renderTable(){
   const q=query.trim().toLowerCase(),byClient=['home','clients'].includes(page);
   let data=byClient?clients.filter(c=>matches(c,q)&&(!filter||items(c.i).some(d=>d.s===filter))):
-    records().filter(d=>(page==='review'?d.s==='q':filter?d.s===filter:d.s!=='m')&&(!sourceFilter||d.source===sourceFilter)&&matchesDoc(d,q));
+    records().filter(d=>(page==='review'?d.s==='q':filter?d.s===filter:d.s!=='m')&&matchesDoc(d,q));
   if(sort)data.sort((a,b)=>sort*names[a.i].localeCompare(names[b.i]));
   $('#count').textContent=data.length;
   const empty=page==='review'&&!q?'Your review queue is clear':'No matching records';
@@ -365,7 +225,7 @@ function docSheet(id){
     `<div class="box"><div class="eyebrow">${d.source} · ${d.day} ${shortMonth(month)} 2026</div><b>${esc(d.file)}</b></div>
     <h3>${review?'Suggested classification':'Classification'}</h3>
     ${detail('Document type',types[d.t])}${detail('Reporting period',monthLabel(month))}${detail('GSTIN',c.gst)}
-    ${detail('Ingestion source',d.source)}${detail('Classification source',review?'Local model suggestion':d.manual?'Manual review':'Classification rules')}
+    ${detail('Source',review?'Local model suggestion':d.manual?'Manual review':'Classification rules')}
     <div class="box"><div class="eyebrow">${review?'Why this needs review':'Evidence'}</div>
     <p>${review?`The file suggests ${types[d.t].toLowerCase()} for ${monthLabel(month)}, but the taxpayer GSTIN is unclear. Confirm the client and period before accepting.`:`${d.manual?'The reviewer confirmed this document.':'The report title and taxpayer GSTIN match the selected registration.'} This version counts toward the ${monthLabel(month)} checklist.`}</p>
     ${!d.manual?detail('Type / registration / period',review?'96% / 61% / 92%':'99% / 98% / 97%'):''}</div>`;
@@ -436,119 +296,22 @@ function globalSearch(){
   };
   input.oninput();input.focus();
 }
-const integrationSources=()=>[...new Set(records().filter(d=>d.s!=='m').map(d=>d.source)),'Upload'];
-const pillFor=st=>`<span class="pill ${st==='Connected'?'connected':st==='Paused'?'paused':'planned'}">${st}</span>`;
-function renderIntegrations(){
-  const connected=integrations.filter(x=>x.enabled).length;
-  const cards=integrations.map(x=>{
-    const t=typeById(x.type),open=expandedIntegration===x.uid;
-    return `<article class="card int-card">
-      <div class="int-head">
-        <span class="int-icon" style="--fg:${x.type==='gmail'?'#1a73e8':x.type==='outlook'?'#0f6cbd':'#007d6e'}">${icon(t.icon)}</span>
-        <div class="int-id"><b>${esc(x.name)}</b><small>${t.name} · ${esc(x.account)}</small></div>
-        ${pillFor(x.status)}
-      </div>
-      <div class="int-meta">
-        ${detail('Auth',t.auth)}${detail('Scope',`${esc(x.mode)} · ${esc(x.clients)} · ${esc(x.docTypes)}`)}
-        ${detail('Sync',x.enabled?x.polling:'Paused')}${detail('Last sync',x.lastSync)}${detail('Documents',String(x.files))}
-      </div>
-      <div class="row int-actions">
-        ${x.enabled?act('sync-integration',icon('refresh-cw')+'Sync now','btn primary',`data-id="${x.uid}"`):act('toggle-integration',icon('play')+'Resume','btn primary',`data-id="${x.uid}"`)}
-        ${x.enabled?act('toggle-integration',icon('pause')+'Pause','btn',`data-id="${x.uid}"`):''}
-        ${act('expand-integration',open?'Hide import':'Historical import','btn',`data-id="${x.uid}"`)}
-        ${act('edit-integration',icon('pencil')+'Edit','btn',`data-id="${x.uid}"`)}
-        ${act('remove-integration',icon('trash-2'),'icon',`data-id="${x.uid}" aria-label="Remove ${esc(x.name)}"`)}
-      </div>
-      ${open?`<div class="int-import"><h3>Historical import — ${esc(x.name)}</h3>
-        <p class="muted">Inclusive date range in Indian Standard Time. Simulated in this prototype; the live cursor is never changed by a backfill.</p>
-        <form data-backfill="${x.uid}"><div class="row">
-          <label class="form-label">From<input class="input" type="date" name="from" value="2026-04-01" required></label>
-          <label class="form-label">Through<input class="input" type="date" name="through" value="2026-04-30" required></label>
-        </div><button class="btn">${icon('calendar-check')}Simulate import</button></form>
-        <p class="muted int-note">Recent activity: ${syncLog.filter(s=>s.startsWith(x.name)).map(esc).join(' · ')||'No backfills yet in this session.'}</p></div>`:''}
-    </article>`;
-  }).join('');
-  const catalog=integrationTypes.map(t=>`<button class="catalog-card" data-act="add-integration" data-id="${t.id}">
-      <span class="int-icon">${icon(t.icon)}</span><b>${t.name}</b><small>${t.auth}</small>
-      <span class="pill ${t.statusClass}">${t.status}</span><span class="cat-note">${t.scopeHint} · ${t.cadence}</span>
-    </button>`).join('');
-  $('#content').innerHTML=`
-    <div class="summary-grid">
-      <div class="card summary-card"><strong>${integrations.length}</strong><span>Connections</span><small>${connected} active · ${integrations.length-connected} paused</small></div>
-      <div class="card summary-card"><strong>${integrations.reduce((n,x)=>n+x.files,0)}</strong><span>Documents imported</span><small>Across all connections</small></div>
-      <div class="card summary-card"><strong>${new Set(integrations.map(x=>x.type)).size}</strong><span>Integration types</span><small>of ${integrationTypes.length} supported</small></div>
-      <div class="card summary-card"><strong>Gmail</strong><span>First supported type</span><small>Read-only, 3-minute polling</small></div>
-    </div>
-    <div class="row between int-toolbar"><h2>Connections</h2>${act('add-integration',icon('plus')+'Add integration','btn primary')}</div>
-    <p class="muted">Add as many connections as needed — multiple accounts of the same type are allowed. Every connection has its own scope, sync schedule and history. All connections are simulated; no account is actually connected.</p>
-    <div class="int-grid">${cards||'<div class="empty">No integrations yet. Add one to start collecting documents.</div>'}</div>
-    <h2 class="section-title">Add by type</h2>
-    <div class="catalog-grid">${catalog}</div>
-    <div class="card int-note-card"><b>Manual upload is always available</b><p class="muted">Uploads from the header go through the same storage, classification and review path as integration files, and are labelled <b>Upload</b> in Documents.</p></div>`;
-  $$('#content form[data-backfill]').forEach(f=>f.onsubmit=e=>{
+function renderSync(){
+  $('#content').innerHTML=`<section class="card sync-panel"><h2 class="row">${icon('mail-check')} Mehta & Co. inbox</h2>
+    <p class="muted">This prototype simulates a read-only Gmail connection. No mailbox is connected.</p>
+    <div class="box">${detail('Account','documents@example.com')}${detail('Last sync',$('#sync-label').textContent.replace('Synced ',''))}${detail('Polling interval','3 minutes')}</div>
+    ${act('sync',icon('refresh-cw')+'Sync now','btn primary')}
+    <h3>Historical import</h3><p class="muted">Choose an inclusive date range in Indian Standard Time to preview a backfill.</p>
+    <form id="backfill"><div class="row"><label class="form-label">From<input class="input" type="date" id="from" value="2026-04-01" required></label>
+    <label class="form-label">Through<input class="input" type="date" id="through" value="2026-04-30" required></label></div>
+    <button class="btn">${icon('calendar-check')}Simulate import</button></form>
+    <h3>Recent activity</h3>${syncLog.map(t=>detail(t,'Completed · 0 new files')).join('')}${detail('Inbox sync','Completed · 3 files')}</section>`;
+  $('#backfill').onsubmit=e=>{
     e.preventDefault();
-    const x=integrations.find(v=>v.uid===+f.dataset.backfill);if(!x)return;
-    const from=f.from.value,through=f.through.value;
-    if(from>through)return toast('Choose an end date on or after the start date.');
-    syncLog.unshift(`${x.name}: ${from} to ${through} · simulated, 0 new files`);renderIntegrations();toast(`${x.name}: simulated import finished. No new files.`);
-  });
-}
-function integrationForm(existing=null,typeId=null){
-  const t=typeById(existing?.type||typeId||'gmail');
-  const opts=(list,v,first='')=>list.map(s=>`<option ${s===v?'selected':''}>${s}</option>`).join('');
-  show(existing?'Edit integration':'Add integration',`
-    <p>Configure one connection. You can add another connection of the same type any time. This prototype simulates the connection — no sign-in happens.</p>
-    <label class="form-label">Integration type
-      <select id="int-type" class="input">${integrationTypes.map(x=>`<option value="${x.id}" ${x.id===t.id?'selected':''}>${x.name} — ${x.status}</option>`).join('')}</select></label>
-    <div class="note" id="int-type-note" style="margin-top:8px"></div>
-    <label class="form-label">Connection name<input id="int-name" class="input" value="${esc(existing?.name||'')}"></label>
-    <label class="form-label" id="int-account-label">${t.accountLabel}<input id="int-account" class="input" placeholder="${esc(t.placeholder)}" value="${esc(existing?.account||'')}"></label>
-    <label class="form-label">Sync scope<select id="int-mode" class="input">${opts(['From first connection','Selected folders','Single folder','Historical import only','From a date range'],existing?.mode||t.scopeHint)}</select></label>
-    <label class="form-label">Clients<select id="int-clients" class="input">${opts(['All clients','Selected clients only','One client only'],existing?.clients||'All clients')}</select></label>
-    <label class="form-label">Document types<select id="int-doctypes" class="input">${opts(['All document types','GST forms only','Accounting only','Selected types only'],existing?.docTypes||'All document types')}</select></label>
-    <label class="form-label">Sync frequency<select id="int-polling" class="input">${opts(['Every 3 minutes','Every 5 minutes','Every 15 minutes','Every hour','Manual only'],existing?.polling||t.cadence)}</select></label>
-    <label class="row check-row"><input type="checkbox" id="int-enabled" ${existing?existing.enabled?'checked':'' : 'checked'}><span>Enabled — sync this connection automatically</span></label>
-    <div class="row end">${act('close','Cancel','btn')}<button id="int-save" class="btn primary">${existing?'Save changes':'Connect (simulated)'}</button></div>`);
-  const refreshType=()=>{
-    const cur=typeById($('#int-type').value);
-    $('#int-type-note').textContent=`${cur.name}: ${cur.auth} · ${cur.scopeHint} · ${cur.cadence}. Files: ${cur.fields}. Status: ${cur.status}.`;
-    $('#int-account-label').firstChild.textContent=cur.accountLabel;
-    $('#int-account').placeholder=cur.placeholder;
-  };
-  $('#int-type').onchange=refreshType;refreshType();
-  $('#int-save').onclick=()=>{
-    const name=$('#int-name').value.trim(),account=$('#int-account').value.trim();
-    if(!name||!account)return toast('Enter a connection name and an account or source.');
-    const values={type:$('#int-type').value,name,account,mode:$('#int-mode').value,clients:$('#int-clients').value,docTypes:$('#int-doctypes').value,polling:$('#int-polling').value,enabled:$('#int-enabled').checked};
-    if(existing)Object.assign(existing,values,{status:values.enabled?'Connected':'Paused'});
-    else integrations.push({uid:nextUid++,files:0,lastSync:'Never',status:values.enabled?'Connected':'Paused',...values});
-    closeAll();if(page!=='integrations')go('integrations');else renderIntegrations();
-    toast(`${name} ${existing?'updated':'added'} (simulated).`);
+    if($('#from').value>$('#through').value)return toast('Choose an end date on or after the start date.');
+    syncLog.unshift(`${esc($('#from').value)} to ${esc($('#through').value)}`);renderSync();toast('Simulated import finished. No new files.');
   };
 }
-function renderScope(){
-  const items=scopeItems.filter(x=>scopeFilter==='all'||x.p===scopeFilter);
-  const priorityLabel={p0:'P0 · Core workflow',p1:'P1 · Before v1 release',deferred:'Deferred'};
-  $('#content').innerHTML=`
-    <div class="summary-grid">
-      <div class="card summary-card"><strong>One question</strong><span>What is in scope for v1?</span><small>Client → registration → FY → period → documents</small></div>
-      <div class="card summary-card"><strong>0.80</strong><span>Confidence threshold</span><small>Below this, the local LLM suggests; below 0.50, unknown</small></div>
-      <div class="card summary-card"><strong>Local-first</strong><span>Development &amp; v1</span><small>Splash / local model; Azure OpenAI only in production</small></div>
-      <div class="card summary-card"><strong>Gmail first</strong><span>Integration types</span><small>Extensible — Outlook, Drive, OneDrive, folders, API</small></div>
-    </div>
-    <div class="row between int-toolbar"><h2>What’s included</h2>
-      <div class="row scope-filters">${['all','p0','p1','deferred'].map(k=>act('scopefilter',k==='all'?'All':k==='p0'?'P0':k==='p1'?'P1':'Deferred','btn '+(scopeFilter===k?'primary':''),`data-id="${k}"`)).join('')}</div>
-    </div>
-    <div class="scope-list">${items.map(x=>`<div class="card scope-row"><span class="pill ${x.p==='p0'?'connected':x.p==='p1'?'prototype':'planned'}">${priorityLabel[x.p]}</span><b>${x.area}</b><p class="muted">${x.detail}</p></div>`).join('')}</div>
-    <h2 class="section-title">Document taxonomy</h2>
-    <div class="card tax-card"><div class="scroll">${'<table class="tax-table"><thead><tr><th>Category</th><th>Supported labels</th></tr></thead><tbody>'+taxonomy.map(([cat,labels])=>`<tr><td>${cat}</td><td>${labels.map(l=>`<span class="chip">${l}</span>`).join(' ')}</td></tr>`).join('')+'</tbody></table>'}</div>
-    <p class="muted">Labels are classification targets only. V1 reads bounded excerpts for classification — no OCR, no line-item extraction, no reconciliation.</p></div>
-    <h2 class="section-title">Integration types in scope</h2>
-    <div class="card tax-card"><div class="scope-list">${integrationTypes.map(t=>`<div class="scope-row"><span class="pill ${t.statusClass}">${t.status}</span><b>${t.name}</b><p class="muted">${t.auth} · ${t.scopeHint} · ${t.cadence}</p></div>`).join('')}</div>
-    <p class="muted">Prototype all types; build Gmail first, then add adapters behind the same ingestion interface. Multiple connections per type are allowed.</p></div>
-    <div class="card int-note-card"><b>Rules for this scope</b><p class="muted">Checklist completion means “accepted documents received against the CA-defined list” — not statutory filing status or tax correctness. Reporting period comes from the document, never from its arrival date. Manual decisions are locked until explicitly unlocked.</p><a class="btn" href="../docs/plan.html">Read the full plan ↗</a></div>`;
-}
-
 function toggleSide(){
   if(innerWidth>1100)document.body.classList.toggle('compact');
   else $('#scrim').hidden=!document.body.classList.toggle('open');
@@ -580,11 +343,11 @@ const actions={
     menu(btn,`<div style="width:235px;padding:10px" class="note">${id==='activity'?'Documents received and in review for this period, grouped by arrival in two-day intervals. The change compares monthly totals.':'Each of the 32 clients has five expected documents. Only accepted documents count toward completion. Select a status to view those items.'}</div>`);
   },
   profile(_,btn){
-    menu(btn,`<div class="row client" style="padding:10px"><span class="two"><b>Aarav Mehta</b><small>Mehta & Co. · Local demo</small></span></div>${act('settings',icon('settings')+'Workspace settings','option')}${navTo('integrations',icon('plug')+'Integrations','option')}${navTo('scope',icon('crosshair')+'Scope','option')}<a class="option" href="../docs/plan.html">${icon('book-open')}Project plan</a>${act('reset',icon('rotate-ccw')+'Reset demo','option')}`);
+    menu(btn,`<div class="row client" style="padding:10px"><span class="two"><b>Aarav Mehta</b><small>Mehta & Co. · Local demo</small></span></div>${act('settings',icon('settings')+'Workspace settings','option')}<a class="option" href="plan.html">${icon('book-open')}Project plan</a>${act('reset',icon('rotate-ccw')+'Reset demo','option')}`);
   },
   alerts(_,btn){
     $('.bell').classList.add('read');
-    menu(btn,`<div class="eyebrow">Notifications · ${monthLabel(month)}</div>${navTo('review',icon('inbox')+`${count('q')} documents to review`,'option')}${act('status',icon('list-checks')+`${count('m')} missing documents`,'option','data-id="m"')}${navTo('integrations',icon('plug')+`${integrations.filter(x=>x.enabled).length} integrations active`,'option')}`);
+    menu(btn,`<div class="eyebrow">Notifications · ${monthLabel(month)}</div>${navTo('review',icon('inbox')+`${count('q')} documents to review`,'option')}${act('status',icon('list-checks')+`${count('m')} missing documents`,'option','data-id="m"')}${navTo('sync',icon('mail-check')+'Gmail sync completed','option')}`);
   },
   settings(){
     show('Workspace settings',`<h3>Mehta & Co.</h3><p>This clickable prototype uses fictional data. Changes last until the page is refreshed.</p><div class="box">${detail('Operator','Aarav Mehta')}${detail('Time zone','Asia/Kolkata')}${detail('Classification','Simulated · Local model')}${detail('Data storage','In-memory demo')}</div>
@@ -593,33 +356,7 @@ const actions={
   },
   preference(id){mode=id;render();actions.settings()},
   reset(){location.reload()},
-  scopefilter(id){scopeFilter=id;renderScope()},
-  sourcefilter(_,btn){
-    menu(btn,'<div class="eyebrow">Ingestion source</div>'+['',...integrationSources()].map(s=>act('choose-source',`${s?icon('plug'):icon('files')}${s||'All sources'}${sourceFilter===s?icon('check'):''}`,`option ${sourceFilter===s?'selected':''}`,`data-id="${esc(s)}"`)).join(''));
-  },
-  'choose-source'(s){sourceFilter=s;chunk=1;render()},
-  'add-integration'(id){integrationForm(null,id)},
-  'edit-integration'(id){integrationForm(integrations.find(x=>x.uid===id))},
-  'toggle-integration'(id){const x=integrations.find(v=>v.uid===id);if(x){x.enabled=!x.enabled;x.status=x.enabled?'Connected':'Paused';renderIntegrations();toast(`${x.name} ${x.enabled?'resumed':'paused'} (simulated).`)}},
-  'sync-integration'(id){const x=integrations.find(v=>v.uid===id);if(x){x.lastSync='Just now';$('#sync-label').textContent='Synced just now';syncLog.unshift(`${x.name}: manual sync · simulated, 0 new files`);renderIntegrations();toast(`${x.name}: demo sync completed. No new files.`)}},
-  'expand-integration'(id){expandedIntegration=expandedIntegration===id?null:id;renderIntegrations()},
-  'remove-integration'(id){pendingRemove=integrations.find(x=>x.uid===id);if(pendingRemove)show('Remove integration?',`<p>Remove <b>${esc(pendingRemove.name)}</b> (${typeById(pendingRemove.type).name})? Documents already imported stay in the library with their source recorded. This is simulated.</p><div class="row end">${act('close','Keep it','btn')}${act('confirm-remove',icon('trash-2')+'Remove','btn primary')}</div>`)},
-  'confirm-remove'(){if(pendingRemove){integrations=integrations.filter(x=>x.uid!==pendingRemove.uid);toast(`${pendingRemove.name} removed (simulated).`);pendingRemove=null;if(page!=='integrations')go('integrations');else renderIntegrations()}},
-  'explorer-nav'(id){
-    if(id==='root'){
-      explorerFilters={source:'',type:'',status:'',client:''};explorerBrowse='';query='';
-    }else if(id.startsWith('browse:')){
-      explorerFilters={source:'',type:'',status:'',client:''};explorerBrowse=id.slice(7);query='';
-    }else{
-      const cut=id.indexOf(':'),kind=id.slice(0,cut),value=id.slice(cut+1);
-      explorerFilters={source:'',type:'',status:'',client:''};explorerFilters[kind]=value;explorerBrowse=kind;
-    }
-    explorerChunk=1;renderDocsExplorer();
-  },
-  'explorer-layout'(id){explorerLayout=id;renderDocsExplorer()},
-  'explorer-chunk'(id){explorerChunk=id;renderExplorerMain()},
-  'explorer-remove-filter'(kind){explorerFilters[kind]='';explorerBrowse='';explorerChunk=1;renderDocsExplorer()},
-  'explorer-clear'(){explorerFilters={source:'',type:'',status:'',client:''};explorerBrowse='';query='';explorerChunk=1;renderDocsExplorer()}
+  sync(){syncLog.unshift('Manual inbox sync');$('#sync-label').textContent='Synced just now';renderSync();toast('Demo sync completed. No new files.')}
 };
 document.addEventListener('click',e=>{
   const target=e.target.closest('[data-act],[data-go]');
