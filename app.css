@@ -228,6 +228,64 @@ body:has(dialog[open]){overflow:hidden}
 .chip{display:inline-block;background:var(--light);border:1px solid var(--line);border-radius:20px;padding:2px 9px;margin:2px 2px 2px 0;font-size:12px}
 .check-row{margin-top:16px;gap:9px;font-size:13px;font-weight:530}
 .check-row input{width:16px;height:16px;accent-color:var(--green)}
+/* Document explorer */
+.explorer{display:grid;grid-template-columns:252px minmax(0,1fr);gap:16px;align-items:start}
+.explorer-rail{padding:14px 10px;max-height:calc(100dvh - 170px);position:sticky;top:90px}
+.explorer-rail .eyebrow{margin:14px 8px 6px}
+.explorer-rail .eyebrow:first-child{margin-top:0}
+.tree-scroll{max-height:260px;overflow:auto}
+.tree-item{display:flex;width:100%;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;text-align:left;font-size:13px;color:#4c5a68}
+.tree-item:hover{background:var(--light)}
+.tree-item.active{background:var(--mint);color:var(--green);font-weight:610}
+.tree-item .ico{width:16px;height:16px;flex:none}
+.tree-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree-count{font-size:11.5px;background:#f0f3f6;border-radius:6px;padding:1px 6px;color:var(--muted)}
+.tree-item.active .tree-count{background:#fff;color:var(--green)}
+.explorer-main-card{padding:0;overflow:hidden;min-width:0}
+.explorer-toolbar{padding:16px 20px;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.breadcrumb{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:570}
+.crumb{padding:5px 8px;border-radius:7px;color:var(--green)}
+.crumb:hover{background:var(--mint)}
+.crumb-current{color:var(--ink)}
+.sort-select{width:auto;min-height:35px;padding:6px 9px;margin-top:0;font-size:12.5px}
+#explorer-main{padding:20px}
+.explorer-head{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.explorer-head h2{font-size:18px;letter-spacing:-.03em}
+.explorer-h3{margin:24px 0 10px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.folder-card{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left}
+.folder-card:hover{border-color:#bfe6dd;box-shadow:var(--shadow)}
+.folder-card>.ico:first-child{width:26px;height:26px;color:#d9a520;flex:none}
+.folder-card span{flex:1;min-width:0}
+.folder-card b,.folder-card small{display:block}
+.folder-card small{color:var(--muted);font-size:12px}
+.folder-card>.ico:last-child{width:16px;color:var(--quiet)}
+.file-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.file-card{display:grid;gap:3px;padding:16px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left;justify-items:start}
+.file-card:hover{border-color:#bfe6dd;box-shadow:var(--shadow)}
+.file-icon{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:var(--mint);color:var(--green);margin-bottom:6px}
+.file-icon.review{background:#fff1da;color:#a25c02}
+.file-icon .ico{width:19px;height:19px}
+.file-card b{font-size:14px}
+.file-card small{color:var(--muted);font-size:12px}
+.file-name{overflow-wrap:anywhere}
+.file-meta{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:8px;font-size:12px;color:var(--muted)}
+.file-list{display:grid}
+.file-row{display:flex;align-items:center;gap:14px;width:100%;padding:12px 6px;text-align:left;font-size:13px;border-bottom:1px solid #f0f2f4}
+.file-row:hover{background:var(--light)}
+.file-row>.ico:first-child{width:19px;color:var(--green);flex:none}
+.file-row-main{flex:1;min-width:120px}
+.file-row-main b,.file-row-main small{display:block}
+.file-row-main small{color:var(--muted);font-size:12px}
+.file-row span:nth-child(3){color:var(--text)}
+.file-row .file-src{color:var(--muted);font-size:12.5px}
+#explorer-main .foot{padding:15px 0 0}
+@media(max-width:890px){
+  .explorer{grid-template-columns:1fr}
+  .explorer-rail{position:static;max-height:none}
+  .tree-scroll{max-height:none}
+  .sort-select{display:none}
+}
 .sync-panel{padding:25px;max-width:800px}
 .sync-panel h2{font-size:19px;margin-bottom:8px}
 .sync-panel h3{margin:24px 0 10px;font-size:15px}
