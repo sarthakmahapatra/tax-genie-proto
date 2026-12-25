@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaxGenie · Local v1 implementation plan</title>
+<link rel="icon" href="../assets/mark.svg">
+<link rel="stylesheet" href="../styles/base.css">
+<style>
+html{scroll-padding-top:86px;scroll-behavior:smooth}
+body{background:#fff;font-size:15px;line-height:1.76;color:#344653}
+header{background:#fffffffa;position:sticky;top:0;border-bottom:1px solid var(--line);z-index:5}
+header>div{max-width:1250px;height:70px;margin:auto;padding:0 3%}
+#progress{position:absolute;bottom:-1px;height:2px;background:var(--teal);padding:0;max-width:none}
+.layout{max-width:1250px;padding:0 3%;margin:auto;display:grid;grid-template-columns:224px minmax(0,1fr);gap:clamp(32px,5vw,94px);align-items:start}
+aside{position:sticky;top:100px;max-height:calc(100dvh - 115px);overflow:auto}
+.eyebrow{font-size:11px;margin:17px 0 13px}
+nav a,aside>a{display:flex;gap:12px;align-items:center;color:#526372;border-radius:7px;font-size:13px;padding:7px 11px;font-weight:490}
+nav a:hover,aside>a:hover{background:var(--light)}
+nav a span{font-size:11px;font-variant-numeric:tabular-nums;color:#83949c}
+nav a.on,nav a.on span{background:var(--mint);color:var(--green);font-weight:630}
+aside>a{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;color:var(--green)}
+aside input{border-radius:9px;padding:8px 12px;font-size:13px;border:1px solid var(--line);width:100%;min-width:0}
+main{min-width:0;padding:32px 0 70px}
+.hero{padding:clamp(23px,3.6vw,54px);border-radius:22px;color:white;background:linear-gradient(124deg,#102f35,#005e54);position:relative;isolation:isolate;overflow:hidden}
+.hero svg{position:absolute;right:0;bottom:0;z-index:-1;width:100%;height:100%}
+.hero .eyebrow{color:#88ebd8;margin:0}
+.hero p{max-width:530px;color:#def5f2;margin:14px 0 28px;font-size:16px}
+.hero h1{font-size:clamp(36px,4vw,58px);line-height:1.06;letter-spacing:-.054em;margin-top:20px;max-width:620px}
+.hero small{font-size:12px;color:#cdece9}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);padding:24px 0;gap:12px;border-bottom:1px solid var(--line)}
+.facts div{display:grid;gap:4px;padding-left:17px;border-left:2px solid #b5e5db;font-size:13px;color:var(--muted)}
+.facts b{font-size:22px;color:var(--ink);letter-spacing:-.04em;line-height:1.25}
+section{border-bottom:1px solid var(--line);padding:40px 0 28px;overflow-wrap:anywhere}
+section h2{font-size:25px;color:var(--ink);display:flex;gap:14px;align-items:baseline;margin-bottom:23px;letter-spacing:-.04em}
+h2 a{font-size:15px;font-weight:570;color:var(--teal);letter-spacing:0;font-variant-numeric:tabular-nums}
+h3{font-size:18px;margin:26px 0 10px;color:var(--ink)}
+p{margin-bottom:15px}
+strong{color:#1c363c;font-weight:625}
+.example{padding:18px 20px;border-radius:10px;background:#eaf8f5;color:#235049;font-size:14px}
+.scroll{border:1px solid var(--line);overflow:auto;border-radius:12px;margin:22px 0}
+table{font-size:13.5px;line-height:1.62;border-collapse:collapse;width:100%;text-align:left}
+td,th{padding:13px 16px;vertical-align:top}
+th{font-weight:600;background:#edf4f4;color:#28434a}
+td{border-top:1px solid #e7edef}
+td:first-child{width:24%;font-weight:570;color:#263e47}
+#part-3 td:first-child{width:21%}
+#part-3 td:last-child{min-width:64px;font-weight:600;color:var(--green)}
+#part-3 table{min-width:620px}
+tbody tr:nth-child(even){background:#fbfcfd}
+ul,ol{padding-left:22px}
+li{margin:10px 0;padding-left:5px}
+li::marker{color:var(--green);font-weight:600}
+code{background:#f0f4f6;font:.9em/1.55 ui-monospace,monospace;padding:2px 4px;color:#28565d;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow:auto;padding:15px;border-radius:10px;background:#f0f4f6}
+details{font-size:13px;margin:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--green)}
+figure{margin:0}
+.pipeline{display:flex;align-items:stretch;gap:4px}
+.pipeline div{flex:1;background:#f0f8f7;padding:16px 12px;border-radius:10px;font-size:13px;line-height:1.7}
+.pipeline b{display:block;margin-bottom:6px;color:var(--green);font-weight:610}
+.pipeline i{align-self:center;color:#739995;font-style:normal}
+figcaption{font-size:12px;color:var(--muted);margin-top:8px}
+#part-11 ul{padding:0;list-style:none}
+#part-11 li{padding:0}
+#part-11 label{display:flex;align-items:flex-start;gap:12px;border:1px solid var(--line);padding:14px;border-radius:10px;cursor:pointer;font-size:14px}
+#part-11 input{accent-color:var(--green);flex-shrink:0;width:17px;height:17px;margin:4px 0 0}
+#part-11 label:has(:checked){background:#eefaf6;border-color:#c4e9dc}
+.checks{font-weight:550;color:var(--green);font-size:13px}
+footer{margin-top:32px}
+#none,#no-links{padding:15px;color:var(--muted)}
+#mobile{display:none}
+@media(max-width:860px){
+  .layout{display:block;padding:0 5%}
+  aside{display:none;background:white;position:fixed;top:65px;left:0;width:280px;max-height:calc(100dvh - 65px);z-index:4;padding:14px;box-shadow:0 8px 22px #0b25221c}
+  aside.open{display:block}
+  #mobile{display:flex}
+  header>div{height:64px}
+  main{padding-top:18px}
+}
+@media(max-width:600px){
+  .brand{font-size:18px;gap:4px}
+  .brand img{width:26px}
+  .btn{padding:0 10px;font-size:12px}
+  header .row{gap:5px}
+  #print span,.wide{display:none}
+  .hero p{font-size:14px}
+  .facts{gap:5px}
+  .facts div{padding-left:7px;font-size:11px}
+  .facts b{font-size:17px}
+  section{padding-top:26px}
+  section h2{font-size:22px}
+  td,th{padding:10px}
+  table{font-size:13px}
+  .pipeline{display:grid;grid-template-columns:1fr 1fr}
+  .pipeline i{display:none}
+  footer{flex-wrap:wrap}
+}
+@page{size:A4;margin:16mm}
+@media print{
+  body{font-size:10pt;line-height:1.5;color:#20343b}
+  aside,header,footer,.checks,#none,.hero svg,details{display:none!important}
+  .layout,main,section[hidden]{display:block!important;padding:0}
+  section,section[hidden]{padding-top:15pt}
+  .hero{padding:0;background:white}
+  .hero *{color:var(--ink)!important}
+  .hero h1{font-size:34pt}
+  .hero p{font-size:13pt;margin-bottom:8pt}
+  .facts{padding:12pt 0}
+  h2,h3,th,summary{break-after:avoid}
+  .scroll{overflow:visible;border-radius:0}
+  table,#part-3 table{font-size:9pt;min-width:0;line-height:1.4}
+  td,th{padding:6pt}
+  tr,li,figure,.example{break-inside:avoid}
+  #part-11 label{font-size:10pt;padding:6pt}
+}
+</style>
+</head>
+<body id="top">
+<header><div class="row between">
+  <div class="row"><button class="icon" id="mobile" aria-label="Table of contents">☰</button><a class="brand" href="#top"><img src="../assets/mark.svg" alt="">TaxGenie</a></div>
+  <div class="row"><button class="btn" id="print">Print<span>/ Save PDF</span></button><a class="btn primary" href="../index.html"><span class="wide">Open</span> Prototype ↗</a></div>
+</div><div id="progress"></div></header>
+<div class="layout">
+  <aside>
+    <input id="find" type="search" aria-label="Find sections by keyword" placeholder="Find sections...">
+    <div class="eyebrow" id="toc">Contents</div>
+    <nav aria-label="Table of contents"><a href="#part-1"><span>01</span>Goals & scope</a><a href="#part-2"><span>02</span>Architecture</a><a href="#part-3"><span>03</span>Build sequence</a><a href="#part-4"><span>04</span>Data model</a><a href="#part-5"><span>05</span>Gmail & uploads</a><a href="#part-6"><span>06</span>Classification</a><a href="#part-7"><span>07</span>Local LLM</a><a href="#part-8"><span>08</span>Dashboard & review</a><a href="#part-9"><span>09</span>API reference</a><a href="#part-10"><span>10</span>Privacy & safety</a><a href="#part-11"><span>11</span>Release checklist</a><a href="#part-12"><span>12</span>Costs & Azure</a></nav>
+    <a href="#top">↑ &nbsp; Back to top</a>
+  </aside>
+  <main>
+    <div class="hero">
+      <svg id="mesh" viewBox="0 0 900 400" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="eyebrow">TaxGenie &nbsp; / &nbsp; Local v1</div>
+      <h1>Implementation plan</h1>
+      <p>A local workspace for Indian CA firms to collect GST documents, match them to clients and track what’s missing for each filing period.</p>
+      <small>24 December 2026 &nbsp; · &nbsp; Proposed release</small>
+    </div>
+    <div class="facts">
+      <div><b>9 phases</b>From setup to release</div>
+      <div><b>19–24 days</b>Estimated development</div>
+      <div><b>4 services</b>Local Docker Compose</div>
+    </div>
+    <div id="none" hidden>No sections match your search. Try “Gmail” or “backup”.</div>
+    <section id="part-1"><h2><a href="#part-1">01</a>Product goal and boundaries</h2><p>Help a CA answer: <strong>For this merchant, GST registration and filing period,
+which documents have arrived, which need review, and which are still missing?</strong></p>
+<p>Organise the dashboard around <strong>Client → GST registration → Financial year →
+Reporting period → Documents</strong>. A client may have several registrations. Allow
+client-level documents, such as a bank statement, without forcing a GSTIN.
+Keep unresolved documents visible in the review queue.</p>
+<p class="example"><b>Example:</b> a corrected April 2026 sales register received in June belongs under
+April, FY 2026–27. Show both submissions, the current version, and when each
+arrived. The CA can confirm the revision or keep both as separate reports.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Priority</th>
+<th>Features</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>P0 · Core workflow</td>
+<td>Client and GST registration registry, manual uploads, read-only Gmail sync and historical imports, original downloads, classification, local LLM suggestions, review and corrections, durable retry, safe file handling</td>
+</tr>
+<tr>
+<td>P1 · Complete before local v1 release</td>
+<td>Bulk corrections, reclassification, version history, configurable checklists, classification metrics, backup and tested restore</td>
+</tr>
+<tr>
+<td>Deferred</td>
+<td>OCR/vision, transaction or line-item extraction, reconciliation, tax calculations, GST filing, merchant reminders, sending email, following email links, multiple inboxes, Gmail push, cloud deployment</td>
+</tr>
+</tbody></table></div>
+<p>V1 extracts limited metadata for classification. Checklist completion describes
+documents received against a CA-defined list; it makes no determination about
+statutory obligations, filing status or tax correctness.</p>
+</section>
+<section id="part-2"><h2><a href="#part-2">02</a>Local architecture and infrastructure</h2><figure><div class="pipeline">
+<div><b>01 &nbsp; Collect</b>Gmail attachments<br>Manual uploads</div><i>→</i>
+<div><b>02 &nbsp; Organise</b>Private files<br>PostgreSQL jobs</div><i>→</i>
+<div><b>03 &nbsp; Classify</b>Rules first<br>Local suggestions</div><i>→</i>
+<div><b>04 &nbsp; Confirm</b>Review queue<br>Client checklist</div>
+</div><figcaption>How an incoming document reaches a client’s checklist</figcaption></figure><details><summary>Service connections</summary><pre><code class="language-text">React/Vite ──► FastAPI ────────────────► PostgreSQL (records + durable jobs)
+                  │                           ▲
+              manual uploads                  │
+                  ▼                           ▼
+          Private local files ◄──────── Python worker ◄── Gmail API
+                                              │
+                                    rules + bounded excerpts
+                                              ▼
+                                    Local Splash / Muse
+</code></pre></details>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Local setup</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Frontend</td>
+<td>Vite + React + TypeScript, <code>127.0.0.1:5173</code>, <code>/api</code> proxy</td>
+</tr>
+<tr>
+<td>API</td>
+<td>FastAPI, <code>127.0.0.1:8000</code>, streams downloads by document ID</td>
+</tr>
+<tr>
+<td>Worker</td>
+<td>Same Python package, separate process for sync, jobs and classification</td>
+</tr>
+<tr>
+<td>Database</td>
+<td>PostgreSQL 16, Alembic migrations, persistent volume, Compose network only</td>
+</tr>
+<tr>
+<td>Queue</td>
+<td>PostgreSQL jobs table with leases and retries</td>
+</tr>
+<tr>
+<td>Originals</td>
+<td>Private persistent directory on encrypted disk, shared by API and worker through a storage interface</td>
+</tr>
+<tr>
+<td>LLM</td>
+<td>Existing host Splash endpoint, preferred model Muse; verify local execution and served model ID in Phase 4</td>
+</tr>
+<tr>
+<td>Development</td>
+<td>Docker Compose for frontend, API, worker and PostgreSQL; host model runtime outside Compose</td>
+</tr>
+</tbody></table></div>
+<p>Start with these four Compose services. Redis, Azurite, Azure credentials and
+Google OAuth credentials are unnecessary for the manual-upload milestone.
+Include synthetic fixtures, a fake Gmail adapter and a mock LLM for offline tests.
+Live Gmail access requires the internet. Local mode must never call a cloud LLM.</p>
+<p>Configuration: <code>DATABASE_URL</code>, <code>STORAGE_ROOT</code>, <code>LLM_PROVIDER=mock|splash</code>,
+<code>LLM_BASE_URL</code>, <code>LLM_MODEL</code>, <code>GMAIL_POLL_SECONDS=180</code>, OAuth client ID and
+redirect URI. Commit only placeholder settings in <code>.env.example</code>. Supply secrets
+through protected local secret files or the OS keychain. Exclude <code>.env</code>, tokens,
+keys, model weights, databases, backups and merchant documents from Git.</p>
+</section>
+<section id="part-3"><h2><a href="#part-3">03</a>Build sequence and milestones</h2><p>Each phase includes migrations, automated tests and a runnable demonstration.
+Use synthetic or redacted data through development. Apply §10 before importing
+real merchant data. Estimates are planning ranges for one developer.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Deliverables</th>
+<th>Exit test</th>
+<th align="right">Days</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>0. Foundation</td>
+<td>Monorepo, Compose, UI/API shells, migrations, job leases, health checks, logging</td>
+<td>Clean startup; a worker restart recovers a leased test job</td>
+<td align="right">1</td>
+</tr>
+<tr>
+<td>1. Registry and uploads</td>
+<td>Clients, multiple GSTINs, sender mappings, private storage, manual uploads, duplicate detection</td>
+<td>Upload a document for a client with two registrations; preserve original bytes and source</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>2. Document browser</td>
+<td>Search, filters, details, download, failed jobs and retry controls</td>
+<td>Find and download an upload; recover a simulated failure</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>3. Rule classification</td>
+<td>Safe readers, taxonomy, GSTIN roles, period detection, field-level evidence, baseline evaluation</td>
+<td>An ambiguous invoice stays unassigned; an April report received in June shows April</td>
+<td align="right">3–4</td>
+</tr>
+<tr>
+<td>4. Local LLM</td>
+<td>Verify Splash locally, implement adapter, validate suggestions, measure accuracy against rules</td>
+<td>Synthetic test confirms local inference; invalid output or outage leads to review</td>
+<td align="right">2–3</td>
+</tr>
+<tr>
+<td>5. Gmail</td>
+<td>OAuth, reconnect, initial checkpoint, polling, paged backfill, progress, history recovery</td>
+<td>Concurrent sync and backfill, repeated ranges and interrupted downloads preserve all expected attachments once</td>
+<td align="right">3–4</td>
+</tr>
+<tr>
+<td>6. Review and revisions</td>
+<td>Field corrections, bulk actions, audit, version links and reclassification</td>
+<td>Corrections survive reprocessing; two distinct invoices remain separate</td>
+<td align="right">2–3</td>
+</tr>
+<tr>
+<td>7. CA dashboard</td>
+<td>Client and period views, configurable checklists, review counts and evaluation metrics</td>
+<td>Display received, missing, pending and waived items for two registrations</td>
+<td align="right">2</td>
+</tr>
+<tr>
+<td>8. Release checks</td>
+<td>Failure drills, local privacy checks, retention, backup and restore, acceptance suite</td>
+<td>All §11 gates pass on a clean local installation</td>
+<td align="right">2–3</td>
+</tr>
+</tbody></table></div>
+<p><strong>Estimated engineering effort: 19–24 working days.</strong> Re-estimate after testing
+representative documents and the local model. Excludes external approvals,
+collecting a labelled dataset, cloud migration and production rollout.</p>
+</section>
+<section id="part-4"><h2><a href="#part-4">04</a>Data model</h2><p>Use PostgreSQL constraints for identity, relationships and idempotency.
+Store timestamps in UTC. Show received dates in <code>Asia/Kolkata</code>; keep the
+reporting period as calendar dates independent of the email timestamp.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Tables</th>
+<th>Purpose and constraints</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>clients</code>, <code>gst_registrations</code></td>
+<td>Client names, contacts and active status. Each registration belongs to one client and has a unique normalised GSTIN, state and validity dates.</td>
+</tr>
+<tr>
+<td><code>client_email_map</code></td>
+<td>Sender address → candidate client and optional registration. Support shared senders and multiple mappings.</td>
+</tr>
+<tr>
+<td><code>gmail_accounts</code>, <code>sync_jobs</code></td>
+<td>Mailbox identity, encrypted token reference, initial boundary, history cursor, last success, sync kind, requested range, page cursor, status, counters and errors.</td>
+</tr>
+<tr>
+<td><code>emails</code>, <code>uploads</code></td>
+<td>Gmail message unique per account, thread, sender, subject, received time; manual upload with request idempotency key. Store snippets only if needed.</td>
+</tr>
+<tr>
+<td><code>files</code>, <code>attachments</code></td>
+<td>Immutable file keyed by SHA-256, size and storage key. Each attachment preserves its source, filename, MIME type and file reference. Allow pending or unavailable attachments.</td>
+</tr>
+<tr>
+<td><code>documents</code></td>
+<td>Logical document with client, optional registration, type, period, review state and current revision. Enforce that a selected registration belongs to the selected client.</td>
+</tr>
+<tr>
+<td><code>document_versions</code>, <code>document_sources</code></td>
+<td>Immutable revisions, file references and links to every originating attachment or archive member. Preserve prior submissions and the selected current version.</td>
+</tr>
+<tr>
+<td><code>classification_attempts</code>, <code>field_decisions</code></td>
+<td>Per-version attempts and field values, candidate scores, short supporting evidence, source, versions of rules/model/prompt, input hash, latency and outcome.</td>
+</tr>
+<tr>
+<td><code>classification_overrides</code>, <code>audit_log</code></td>
+<td>Old/new values, reason, time, local operator label and events for corrections, downloads, imports, retries, merges and deletions. No verified user identity in v1.</td>
+</tr>
+<tr>
+<td><code>checklist_templates</code>, <code>checklist_items</code></td>
+<td>Expected types, client or registration scope, cadence, effective dates, required counts, period and waivers with reasons.</td>
+</tr>
+<tr>
+<td><code>jobs</code></td>
+<td>Kind, idempotency key, related record, state, due time, lease, attempts, safe error summary and retry limit.</td>
+</tr>
+</tbody></table></div>
+<p><strong>Period fields:</strong> <code>period_start</code>, <code>period_end</code> (exclusive), <code>frequency</code>
+(<code>monthly</code>, <code>quarterly</code>, <code>annual</code>, <code>custom</code>, <code>unknown</code>, <code>not_applicable</code>).
+Derive India financial year (April–March) and fiscal quarter from the dates.
+Support ranges spanning financial years without compressing them into one month.
+Allow <code>unknown</code> for missing evidence and <code>not_applicable</code> for timeless documents.</p>
+<p>Keep ingestion state, type decision, client/registration decision, period
+decision and review status separate. A known document type can still require
+client review. A download failure must remain distinguishable from an unknown type.</p>
+</section>
+<section id="part-5"><h2><a href="#part-5">05</a>Ingestion, storage and recovery</h2><h3>Shared processing path</h3>
+<ol>
+<li>Record the source and durable work item. Both manual uploads and Gmail use
+the same storage, classification and review workflow.</li>
+<li>Stream bytes to a restricted temporary file with a configured size limit.
+Calculate SHA-256, verify size, then atomically move to a generated storage
+key. Never construct a path from an attachment filename.</li>
+<li>Commit the file reference, source link and next job together. Reconcile
+orphan temporary files and missing objects after interruption. Preserve
+originals byte-for-byte and verify their hashes during restore.</li>
+<li>Reuse identical file bytes across deliveries. Preserve every distinct
+source. Repeated imports of one source create no additional records.
+Keep assignments separate when identical bytes have conflicting client context.</li>
+<li>Treat changed content for a similar client/type/period as a possible revision.
+Require confirmation before grouping or superseding. Multiple invoices in the
+same month are valid. Preserve all versions and manual decisions.</li>
+</ol>
+<h3>Durable jobs</h3>
+<p>Claim due jobs in short transactions using <code>FOR UPDATE SKIP LOCKED</code>. Commit
+the lease before network calls or parsing. Renew leases for long-running work,
+reclaim expired leases, and prevent stale workers from committing a result.
+Use unique work keys, bounded retries with backoff and jitter, and respect
+provider delay instructions. Pause on authentication failure. Show exhausted
+jobs with a reason and a retry action. Keep polling responsive during backfill.</p>
+<h3>Gmail connection and incremental sync</h3>
+<ul>
+<li>One shared personal Gmail, OAuth 2.0 Web client, <code>gmail.readonly</code> only.
+Register <code>http://localhost:8000/api/gmail/callback</code>. Validate OAuth state,
+request offline access and bind reconnects to the original mailbox identity.
+Refresh tokens for external apps in Testing with this scope normally expire
+after seven days. Show <strong>Reconnect Gmail</strong> and retain checkpoints.</li>
+<li>Default scope: inbound mail from first connection onward, including archived
+inbound mail. Exclude drafts, sent-only mail, spam and trash. Use the same
+eligibility policy for polling, recovery and backfill. Preserve named inline
+files; record skipped decorative images separately so they can be reviewed.</li>
+<li>Capture a starting mailbox <code>historyId</code> and connection timestamp before the
+initial scoped scan. Replay subsequent changes to cover arrivals during setup.
+Earlier mail is imported only on explicit date-range requests.</li>
+<li>Poll <code>history.list</code> about every three minutes. Process all pages and enqueue
+message work durably before advancing the stored <code>historyId</code> to the final
+response value. Serialise cursor updates per mailbox. Replaying a page is safe.</li>
+<li>On history HTTP 404, capture a fresh starting cursor, rescan the full configured
+live scope from first connection, then replay changes since that fresh cursor.
+Preserve unfinished historical jobs and their independent checkpoints.</li>
+<li>Walk nested MIME parts. Fetch <code>attachmentId</code> where present; otherwise decode
+<code>body.data</code> for eligible file parts. Key each occurrence by account, message
+and MIME <code>partId</code> or stable part path. A saved message alone does not imply
+all attachments succeeded. Retry missing parts and report deleted source mail.</li>
+</ul>
+<h3>Manual historical import</h3>
+<p><code>POST /api/sync/backfill</code> accepts inclusive <code>from_date</code> and <code>through_date</code>
+in <code>Asia/Kolkata</code>. Convert to a half-open interval through the following midnight.
+Use Unix seconds with a small boundary overlap for Gmail search, then filter
+by exact <code>internalDate</code> locally. Calendar-date queries in Gmail use Pacific time.
+Page results, save progress and resume safely. If a page token expires, replay
+the range with deduplication. Never update the live cursor from a backfill.
+Show discovered, stored, duplicate, skipped, failed and pending counts.</p>
+</section>
+<section id="part-6"><h2><a href="#part-6">06</a>Classification and client resolution</h2><h3>File handling and taxonomy</h3>
+<p>Treat all files as untrusted. Check content signatures and MIME type. Limit
+file size, parser time, memory, archive nesting, member count and total expanded
+bytes. Reject unsafe paths and links. Disable macros, external references and
+XML external entities. Run parsers with restricted access. Log the reason
+when a limit is reached. Preserve the original when safely stored.</p>
+<p>Read bounded PDF first-page text, spreadsheet sheet names and headers plus up
+to three sample rows, CSV headers and sample rows, and JSON/XML keys. Inspect
+ZIP members within limits; give each member a stable parent/entry reference
+and classify eligible files individually. Flag encrypted, password-protected,
+corrupt, unsupported or image-only files for review. No OCR in v1.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Category</th>
+<th>Supported labels</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GST forms and statements</td>
+<td>GSTR-1, GSTR-2, GSTR-2A, GSTR-2B, GSTR-3B, GSTR-4, GSTR-6, GSTR-7, GSTR-8, GSTR-9, GSTR-9C, CMP-08</td>
+</tr>
+<tr>
+<td>Accounting</td>
+<td>Sales register, purchase register, ledger, trial balance, bank statement, cash book</td>
+</tr>
+<tr>
+<td>Income tax and TDS</td>
+<td>Form 16, 16A, 24Q, 26Q, 26AS, AIS, TIS</td>
+</tr>
+<tr>
+<td>Transactions</td>
+<td>Invoice, credit note, debit note, e-invoice, e-way bill</td>
+</tr>
+<tr>
+<td>Other</td>
+<td>Registration document, unknown</td>
+</tr>
+</tbody></table></div>
+<h3>Independent decisions</h3>
+<ol>
+<li><strong>Document type:</strong> score filename, subject, sender, format and content
+signals. Record which rule fired and the supporting evidence.</li>
+<li><strong>Client and registration:</strong> identify GSTIN candidates, validate format and
+checksum, and identify taxpayer, supplier and recipient roles. A supplier
+on a purchase invoice can be a counterparty. Require clear ownership evidence
+and an unambiguous registry match for automatic assignment. Sender mappings
+can suggest a client. Conflicts, multiple plausible owners and unsupported
+GSTINs go to review. Allow client-only matches where appropriate.</li>
+<li><strong>Period:</strong> prefer explicit return periods, report headers and labelled date
+ranges. Distinguish invoice dates, filing dates and receipt dates. Conflicting
+or absent evidence stays unresolved; never infer the period from arrival alone.</li>
+</ol>
+<p>Each field has its own score, evidence, source, review reason and manual lock.
+<code>0.80</code> is an initial rule-routing threshold. Use the LLM only for unresolved,
+conflicting or lower-scoring fields. Treat scores below <code>0.50</code> as unknown
+unless stronger validated evidence becomes available. Keep resolved fields
+unchanged. Enable automatic acceptance only for measured, approved decisions
+that meet §11; route the rest to review.</p>
+</section>
+<section id="part-7"><h2><a href="#part-7">07</a>Local LLM and evaluation</h2><ul>
+<li>Preferred runtime: existing Splash endpoint on the host, Muse model.
+The exact served model ID, API compatibility, processing location and
+structured-output support remain unverified. Start with <code>LLM_PROVIDER=mock</code>.</li>
+<li>In Phase 4, verify the running model, local routing, absence of upstream
+forwarding and worker connectivity using synthetic inputs. Check supported
+model-listing and chat APIs, JSON support and timeout behaviour. Use a small
+provider adapter if necessary. A local URL alone cannot establish local inference.
+If locality cannot be confirmed, keep model calls disabled for merchant data.</li>
+<li>Send only the minimum excerpts needed for unresolved fields: filename, MIME,
+relevant headers or short text samples and optionally a redacted email snippet
+up to 1,000 characters. Cap the entire prompt at about 4,000 tokens. Never
+send whole files. Treat message and document content as data, ignore embedded
+instructions and give the classifier no tools or external access.</li>
+<li>Require structured output: suggested values for requested fields, confidence
+per field, short evidence quotes and <code>needs_review</code>. Validate with Pydantic:
+taxonomy, numeric bounds, valid dates, evidence present in the excerpt and
+GSTIN candidate present in source and checked against the registry.</li>
+<li>Begin in <strong>suggestion-only mode</strong>. Model confidence alone cannot authorise
+assignment. Retry invalid output once; timeout, outage, unsupported claims or
+unresolved conflict lead to review. Do not fall back to a cloud provider.</li>
+<li>Record provider, actual model ID, prompt/rules versions, input digest, latency,
+token counts when available and validation outcome. Avoid storing raw prompts
+or full responses. Include source context, requested fields, registry version
+and model/prompt/rule versions in cache keys to prevent stale reuse.</li>
+<li>Evaluate rules alone and rules plus local suggestions on the same held-out,
+labelled documents. Track precision, coverage, review rate, errors by type
+and wrong-client assignments. Keep related revisions together when splitting
+evaluation data. Use reviewed corrections for future evaluations with consent.</li>
+</ul>
+</section>
+<section id="part-8"><h2><a href="#part-8">08</a>Dashboard and review workflow</h2><div class="scroll"><table>
+<thead>
+<tr>
+<th>Screen</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Dashboard</td>
+<td>Client → registration → FY → period; progress, missing items, pending review, recent activity, last sync and failures</td>
+</tr>
+<tr>
+<td>Clients</td>
+<td>Create/edit/archive clients and registrations, manage shared sender mappings and expected document templates</td>
+</tr>
+<tr>
+<td>Documents</td>
+<td>Manual upload, search, pagination, sorting and filters for client, GSTIN, type, reporting period, received date, sender, source and state</td>
+</tr>
+<tr>
+<td>Document detail</td>
+<td>Original download, source emails, versions, field evidence, confidence, model/rule provenance and correction history</td>
+</tr>
+<tr>
+<td>Review queue</td>
+<td>Resolve only uncertain fields, accept/reject suggestions, assign clients, confirm revisions, preview and confirm bulk edits</td>
+</tr>
+<tr>
+<td>Sync and jobs</td>
+<td>Connect/reconnect, date-range import, progress, failure reasons and retry controls</td>
+</tr>
+<tr>
+<td>Quality</td>
+<td>Labelled sample size, automatic acceptance precision and coverage, review workload, errors by type and model/rule version</td>
+</tr>
+</tbody></table></div>
+<p>Checklist items are <strong>received</strong>, <strong>pending review</strong>, <strong>missing</strong> or <strong>waived</strong>.
+Count only accepted, current documents against the applicable template. Repeated
+deliveries and older revisions must not inflate counts. Keep unresolved files
+visible without attributing them to a client. Record waiver reasons and time.</p>
+<p>Reclassification can target a document, a selection or a date range. Append
+new attempts and preserve prior evidence. Never overwrite manually locked fields
+unless the operator explicitly unlocks them. Audit each changed field, including
+bulk edits. Present failed processing separately from classification uncertainty.</p>
+</section>
+<section id="part-9"><h2><a href="#part-9">09</a>FastAPI surface</h2><p>All routes below use <code>/api</code> except <code>GET /health</code>. Long-running operations
+return a job ID. Support pagination, field validation and idempotent retries.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Routes</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Clients</td>
+<td><code>GET/POST /clients</code>, <code>PATCH /clients/{id}</code>, <code>GET/POST /clients/{id}/registrations</code>, <code>PATCH /registrations/{id}</code>, <code>GET/POST /clients/{id}/email-mappings</code>, <code>DELETE /email-mappings/{id}</code></td>
+</tr>
+<tr>
+<td>Documents</td>
+<td><code>POST /uploads</code>, <code>GET /documents</code>, <code>GET /documents/{id}</code>, <code>GET /documents/{id}/versions</code>, <code>GET /documents/{id}/download?version=...</code></td>
+</tr>
+<tr>
+<td>Review</td>
+<td><code>GET /review-queue</code>, <code>POST /documents/{id}/override</code>, <code>POST /documents/{id}/revision</code>, <code>POST /documents/bulk-review</code>, <code>POST /documents/reclassify</code></td>
+</tr>
+<tr>
+<td>Gmail</td>
+<td><code>GET /gmail/connect</code>, <code>GET /gmail/callback</code>, <code>GET /gmail/status</code>, <code>POST /gmail/disconnect</code></td>
+</tr>
+<tr>
+<td>Processing</td>
+<td><code>POST /sync/backfill</code>, <code>GET /sync/status</code>, <code>GET /jobs</code>, <code>GET /jobs/{id}</code>, <code>POST /jobs/{id}/retry</code></td>
+</tr>
+<tr>
+<td>Dashboard</td>
+<td><code>GET /dashboard</code>, <code>GET /quality</code>, <code>GET/POST /checklist-templates</code>, <code>PATCH /checklist-templates/{id}</code>, <code>GET /checklists</code>, <code>PATCH /checklist-items/{id}</code></td>
+</tr>
+</tbody></table></div>
+</section>
+<section id="part-10"><h2><a href="#part-10">10</a>Privacy, retention and operational safety</h2><ul>
+<li>Single trusted operator on one machine. No dashboard login in local v1.
+Publish only loopback ports for UI and API. Keep database, files and worker
+private. Restrict browser origins and validate state-changing requests.
+No public tunnels or shared deployment without authentication and access controls.</li>
+<li>Require encrypted host storage for files and database volumes, restricted
+filesystem permissions and encrypted OAuth refresh tokens with the key stored
+separately. Disconnect revokes access where possible and removes local tokens.</li>
+<li>Keep document content, access tokens, signed URLs and unredacted model output
+out of logs. Retain minimal evidence. Download through FastAPI as attachments
+with safe filenames. Avoid executing content in the browser.</li>
+<li>Before real imports, agree retention and deletion rules with the CA for
+originals, metadata, snippets, audit records and backups. Default to no
+automatic deletion of originals. Purge temporary files after processing.
+Delete shared bytes only after the last eligible reference is removed.
+Local deletion never deletes Gmail messages.</li>
+<li>Back up PostgreSQL, original files and a hash manifest together to encrypted
+storage separate from the working disk. Pause writes for a consistent snapshot.
+Document key recovery or reconnect OAuth after restore. Verify a clean restore
+before relying on the system. Schedule daily backups while in active use.</li>
+</ul>
+</section>
+<section id="part-11"><h2><a href="#part-11">11</a>Local release acceptance criteria</h2><div class="row between checks"><span id="done"></span><button id="clear">Clear checks</button></div><ul>
+<li><label><input type="checkbox"><span> Run at least 100 labelled, representative documents across the taxonomy,
+including ambiguous, unsupported, multi-GSTIN and revised examples.</span></label></li>
+<li><label><input type="checkbox"><span> At least 95% precision for automatically accepted types on the held-out
+set. Report correct/accepted counts and accepted/eligible coverage. Zero
+accepted samples cannot demonstrate precision. Keep insufficiently tested
+categories in review.</span></label></li>
+<li><label><input type="checkbox"><span> Zero incorrect automatic client/registration assignments on the acceptance
+set. Report the sample size and coverage; with insufficient evidence,
+leave assignment manual. Test conflicting supplier and recipient GSTINs.</span></label></li>
+<li><label><input type="checkbox"><span> Correctly distinguish April from June receipt, March/April FY rollover,
+quarterly reports, timeless documents and custom ranges.</span></label></li>
+<li><label><input type="checkbox"><span> Repeating overlapping backfills produces zero duplicate source records.
+Test midnight IST boundaries, nested MIME parts, inline bytes, repeated
+filenames, shared file bytes and messages arriving during backfill.</span></label></li>
+<li><label><input type="checkbox"><span> Restart mid-download and mid-page, expire a history cursor, simulate
+rate limits and revoke OAuth. Recover all available in-scope attachments
+or show an actionable failure for each unavailable source.</span></label></li>
+<li><label><input type="checkbox"><span> Enforce parser and archive limits; surface encrypted files and scans for
+review. An unsafe or malformed file cannot stop the remaining queue.</span></label></li>
+<li><label><input type="checkbox"><span> Model outage or invalid evidence routes to review. Verify no merchant
+excerpts reach a remote LLM in local mode.</span></label></li>
+<li><label><input type="checkbox"><span> Manual corrections survive reruns. Confirmed versions preserve originals.
+Duplicate deliveries and revisions leave checklist counts correct.</span></label></li>
+<li><label><input type="checkbox"><span> Restore onto a clean installation and verify hashes, document links,
+versions, corrections, checklist state and resumable work.</span></label></li>
+</ul>
+</section>
+<section id="part-12"><h2><a href="#part-12">12</a>Costs, future Azure deployment and references</h2><p><strong>Local budget:</strong> ₹0/month in additional hosting and inference fees assuming
+existing equipment, eligible local software licences and confirmed local model
+execution. Electricity, storage, backup media and engineering time are separate.
+No Azure subscription is required for local v1.</p>
+<p><strong>Future Azure deployment:</strong> evaluate Container Apps for API and worker,
+PostgreSQL Flexible Server including the job queue, Blob Storage, Key Vault,
+Managed Identity, protected frontend hosting, monitoring and a small Azure
+OpenAI deployment. Re-run the labelled evaluation before enabling cloud
+inference. Default application region candidate: Central India. Confirm model
+availability, processing geography, data permissions and retention separately.
+Reprice the actual configuration before provisioning. The earlier estimate
+included services removed from this design.</p>
+<p>Before shared or commercial use, require authentication and role-based access,
+review Google&#39;s restricted-scope verification and security assessment requirements,
+and confirm applicable client data handling obligations. Keep cloud deployment
+outside the local release milestones.</p>
+<p><strong>Implementation references:</strong> <a href="https://developers.google.com/workspace/gmail/api/guides/sync">Gmail sync</a>,
+<a href="https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.history/list">history pagination</a>,
+<a href="https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages.attachments">message part bodies</a>,
+<a href="https://developers.google.com/workspace/gmail/api/guides/filtering">date filtering</a>,
+<a href="https://developers.google.com/workspace/gmail/api/auth/scopes">Gmail scopes</a>.</p>
+</section>
+    <footer class="row between"><a href="#top">↑ Return to top</a><a href="../index.html" class="btn primary">Explore the prototype ↗</a></footer>
+  </main>
+</div>
+<script>
+const $=q=>document.querySelector(q),all=q=>Array.from(document.querySelectorAll(q));
+const parts=all('section'),nav=all('nav a'),boxes=all('input[type=checkbox]');
+$('#mesh').innerHTML=Array.from({length:45},(_,i)=>`<path d="M${410+i*6} 425 C 950 ${260+i*5} 613 ${166-i*8} 954 ${196-i*5}" stroke="#53e6c9" stroke-width=".9" opacity=".24" fill="none"/>`).join('');
+function update(){
+  const active=parts.filter(s=>!s.hidden&&s.getBoundingClientRect().top<=120).at(-1);
+  nav.forEach((el,i)=>el.classList.toggle('on',parts[i]===active));
+  $('#progress').style.width=100*scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)+'%';
+}
+addEventListener('scroll',update,{passive:true});
+$('#mobile').onclick=()=>$('aside').classList.toggle('open');
+$('aside').onclick=e=>{if(e.target.closest('a'))$('aside').classList.remove('open')};
+$('#find').oninput=e=>{
+  const q=e.target.value.trim().toLowerCase();
+  parts.forEach((part,i)=>{nav[i].hidden=part.hidden=!(part.textContent+' '+nav[i].textContent).toLowerCase().includes(q)});
+  const n=parts.filter(p=>!p.hidden).length;
+  $('#toc').textContent=q?`${n} matching sections`:'Contents';
+  $('#none').hidden=n>0;
+  window.scrollTo({top:0,behavior:'instant'});update();
+};
+function checklist(){
+  $('#done').textContent=`${boxes.filter(b=>b.checked).length} of ${boxes.length} checked · This session only`;
+}
+boxes.forEach(b=>b.onchange=checklist);
+$('#clear').onclick=()=>{boxes.forEach(b=>b.checked=false);checklist()};
+$('#print').onclick=()=>window.print();
+checklist();update();
+</script>
+</body>
+</html>
